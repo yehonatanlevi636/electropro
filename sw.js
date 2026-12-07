@@ -1,4 +1,4 @@
-const version = 'v2.0.1-access-214';
+const version = 'v2.0.2-access-215';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;

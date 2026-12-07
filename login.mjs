@@ -13,6 +13,7 @@ let access;
 let running = false;
 let validating = false;
 let currentMember;
+let manageOnEntry = new URLSearchParams(location.search).get('manage') === '1';
 
 function screen(message, mode = 'retry') {
   status.textContent = message;
@@ -51,8 +52,12 @@ async function start(member, offline = false) {
   workspace.hidden = false;
   gate.hidden = true;
   element('workspace-skip').hidden = false;
-  adminButton.hidden = member.role !== 'admin' || offline;
+  adminButton.hidden = member.role !== 'admin';
   element('main').focus({preventScroll:true});
+  if (manageOnEntry && member.role === 'admin') {
+    manageOnEntry = false;
+    await openAdmin();
+  }
 }
 
 async function resume() {
@@ -151,6 +156,12 @@ passwordForm.addEventListener('submit',async event=>{
 });
 
 async function loadMembers() {
+  createForm.hidden = true;
+  if (!navigator.onLine) {
+    memberList.replaceChildren();
+    adminStatus.textContent = 'כדי לנהל משתמשים, התחבר לאינטרנט.';
+    return;
+  }
   adminStatus.textContent = 'טוען חשבונות…';
   try {
     const {members} = await access.admin('list');
@@ -174,12 +185,18 @@ async function loadMembers() {
       memberList.append(item);
     }
     adminStatus.textContent = '';
+    createForm.hidden = false;
   } catch {
     adminStatus.textContent = 'לא ניתן לטעון את החשבונות. בדוק את החיבור ואת הרשאת המנהל.';
   }
 }
 
-adminButton.onclick = () => { adminDialog.showModal(); void loadMembers(); };
+async function openAdmin() {
+  if (currentMember?.role !== 'admin') return;
+  if (!adminDialog.open) adminDialog.showModal();
+  await loadMembers();
+}
+adminButton.onclick = () => void openAdmin();
 element('access-admin-close').onclick = () => adminDialog.close();
 adminDialog.addEventListener('close',()=>{
   issued.querySelector('output').textContent = '';
@@ -222,8 +239,13 @@ if ('serviceWorker' in navigator) {
 try {
   access = createAccess(settings);
   document.addEventListener('visibilitychange',verifyActive);
-  addEventListener('online',()=>{ if (running) void verifyActive(); else if (access.session() && !retry.hidden) void resume(); });
-  addEventListener('offline',()=>{ adminButton.hidden = true; if (adminDialog.open) adminDialog.close(); });
+  addEventListener('online',async ()=>{
+    if (running) {
+      await verifyActive();
+      if (adminDialog.open && currentMember?.role === 'admin') await loadMembers();
+    } else if (access.session() && !retry.hidden) void resume();
+  });
+  addEventListener('offline',()=>{ if (adminDialog.open) void loadMembers(); });
   setInterval(verifyActive,120000);
   void resume();
 } catch {

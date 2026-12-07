@@ -8,6 +8,11 @@
 #access-gate input,#access-create input { width:100%; }
 #access-gate form[hidden],#protected-workspace[hidden],#access-gate[hidden] { display:none; }
 .access-admin-head, #access-create, #access-members li { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.access-admin-bar:has(#access-admin:not([hidden])) { padding:10px 18px; border-bottom:1px solid var(--line,#3b4b61); }
+@media (max-width:620px) {
+  .access-admin-bar #access-admin { width:100%; }
+}
+@media print { .access-admin-bar { display:none!important; } }
 #access-members { padding:0; list-style:none; }
 #access-members li { padding:10px 0; border-top:1px solid var(--line,#3b4b61); overflow-wrap:anywhere; }
 #access-issued { margin:12px 0; padding:10px; background:var(--surface,#172334); border-radius:8px; overflow-wrap:anywhere; }
