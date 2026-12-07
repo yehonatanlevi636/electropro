@@ -3,8 +3,8 @@ import { ampacityRows, temperatures, soil, groupCounts, airGrouping, buriedGroup
 export const limit = 3;
 export const sections = ampacityRows.map(row => row[0]);
 export const tripFactors = { mcb: 1.45, adjustable: 1.3, fuseSmall: 1.75, fuseLarge: 1.6 };
-export const tripNames = { mcb: '��?�', adjustable: '���� ������� �������', fuseSmall: '���� ��� 10 ��� 25 A', fuseLarge: '���� ��� 25 A' };
-export const groupNames = ['���� ������ �� ������ �����', '���� �� ���, ���� �� ��� �� �����', '���� ����� �����', '���� �� ��� �����', '���� �� ���� ����� �� �����', '����� ������ ������ ����� (���� 5)', '������� ������ ����� ����� (���� 6)', '������� ������ ���� ����� (���� 7)'];
+export const tripNames = { mcb: 'מא״ז', adjustable: 'מפסק אוטומטי מתכוונן', fuseSmall: 'נתיך מעל 10 ועד 25 A', fuseLarge: 'נתיך מעל 25 A' };
+export const groupNames = ['מקבץ באוויר או בהתקנה סמויה', 'שכבה על קיר, רצפה או מגש לא מחורר', 'שכבה צמודה לתקרה', 'שכבה על מגש מחורר', 'שכבה על סולם כבלים או חבקים', 'כבלים טמונים ישירות באדמה (טבלה 5)', 'צינורות במישור אופקי בקרקע (טבלה 6)', 'צינורות במישור אנכי בקרקע (טבלה 7)'];
 
 export function number(value) {
   if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
@@ -42,7 +42,7 @@ export function ampacity(c, section) {
 export function correction(c) {
   if (c.correctionMode !== 'table') {
     const factor = blank(c.factor) ? (c.correctionMode === 'manual' ? null : 1) : number(c.factor);
-    return positive(factor) ? { factor, parts: [factor], source: '���� ����� �����' } : null;
+    return positive(factor) ? { factor, parts: [factor], source: 'מקדם שהוזן ידנית' } : null;
   }
   const buried = c.method === '6';
   const is90 = c.insulation === '90';
@@ -67,7 +67,7 @@ export function correction(c) {
   const parts = [temp, ground, grouping];
   if (buried && !['direct', 'duct'].includes(c.ground)) return null;
   if (!parts.every(value => Number.isFinite(value) && value > 0)) return null;
-  return { factor: temp * ground * grouping, parts, source: '����� ������, ������ 1-7' };
+  return { factor: temp * ground * grouping, parts, source: 'תוספת ראשונה, טבלאות 1–7' };
 }
 
 export function voltageDrop(c, size, ib) {
@@ -115,9 +115,9 @@ function shortestSection(c, ib, factor, rating, previous) {
     if (drop) dropMin ??= size;
     if (load && drop) { chosen = size; break; }
   }
-  if (chosen === null) return { size: null, reason: '�� ���� ��� ����� �������' };
-  const reason = chosen === first ? '���� ������ �����' :
-    loadMin === dropMin ? '���� ��� ���� ���' : loadMin > dropMin ? '���� ���' : '��� ���';
+  if (chosen === null) return { size: null, reason: 'לא נמצא חתך מתאים בטבלאות' };
+  const reason = chosen === first ? 'החתך הראשון בטבלה' :
+    loadMin === dropMin ? 'עומס יתר ומפל מתח' : loadMin > dropMin ? 'עומס יתר' : 'מפל מתח';
   return { size: chosen, reason };
 }
 
@@ -160,13 +160,13 @@ export function evaluate(c, previousOverride) {
     }) : [];
   const short = shortCircuit(c, size);
   const checks = [
-    [protection.order, '���� �����', 'Ib � In � I'z'],
-    [protection.trip, '��� �����', 'I2 � 1.45 x I'z'],
-    [protection.pvc, '����� ���� PVC', '1.5 ��?� �� 10 A, 2.5 ��?� �� 16 A'],
-    [voltage ? atMost(voltage.percent, limit) : null, '��� ��� �����', '�� ��� ����� �����'],
-    [accumulated === null ? null : atMost(accumulated, limit), '��� ��� �����', '����� ����� ������ ������'],
-    [short.thermal, '������ ����� ����', short.needsEnergy ? '���� ������ I�t ��� ����� ����' : '��� ��� ��� ����� ���� �����'],
-    [short.capacity, '���� �����', '���� ������ ���� ���� ���� �����']
+    [protection.order, 'עומס ומבטח', 'Ib ≤ In ≤ I′z'],
+    [protection.trip, 'זרם שימוט', 'I₂ ≤ 1.45 × I′z'],
+    [protection.pvc, 'הגבלת מבטח PVC', '1.5 ממ״ר עד 10 A, 2.5 ממ״ר עד 16 A'],
+    [voltage ? atMost(voltage.percent, limit) : null, 'מפל מתח מקומי', 'על קטע המעגל הנבחר'],
+    [accumulated === null ? null : atMost(accumulated, limit), 'מפל מתח מצטבר', 'מהדקי הצרכן לנקודת הצריכה'],
+    [short.thermal, 'עמידות תרמית בקצר', short.needsEnergy ? 'כולל השוואת I²t לפי נתוני יצרן' : 'לפי זרם קצר מזערי וזמן ניתוק'],
+    [short.capacity, 'כושר הפסקה', 'כושר ההפסקה גדול מזרם הקצר המרבי']
   ];
   const failures = checks.filter(([status]) => status === false).length;
   const pending = checks.filter(([status]) => status === null).length;

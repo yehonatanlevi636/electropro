@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "ElectroPro | ����� ����",
+  "name": "ElectroPro | תכנון חשמל",
   "short_name": "ElectroPro",
-  "description": "����� ����� ������ ���� ���� ����",
+  "description": "תכנון ובקרה למעגלי חשמל במתח נמוך",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./",

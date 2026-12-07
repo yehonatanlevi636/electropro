@@ -5,14 +5,14 @@ import { ampacityRows } from './reference.mjs';
 import { cleanProject, csvCell } from './projects.mjs';
 
 const base = {
-  id:'main', name:'����', phase:'1', material:'Cu', insulation:'90', method:'4',
+  id:'main', name:'מעגל', phase:'1', material:'Cu', insulation:'90', method:'4',
   section:'6', input:'current', ib:'14', rating:'16', breaker:'mcb', length:'32',
   pf:'0.92', reactance:'0.08', correctionMode:'manual', factor:'1', previous:'0',
   ikMin:'500', tripTime:'0.4', limiting:'no', ikMax:'3', breaking:'6'
 };
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-10, String(a)+' differs from '+String(b));
 
-test('����� ��� ��� ����� ���� ����� �����',()=>{
+test('חישוב זרם בחד ובתלת פאזי ובמתח מותאם',()=>{
   near(loadCurrent({phase:'1',power:5,pf:0.9}).current, 24.154589371980677);
   near(loadCurrent({phase:'3',power:10,pf:0.9}).current, 16.037507477489605);
   assert.equal(loadCurrent({phase:'1',power:1,pf:1,volts:200}).current,5);
@@ -22,7 +22,7 @@ test('����� ��� ��� ����� ���� ���
   }
 });
 
-test('����� ��� �� ������ ������',()=>{
+test('מיפוי מלא של טבלאות ההעמסה',()=>{
   let cells = 0;
   for (const row of ampacityRows) {
     for (const insulation of ['70','90']) for (let method=1;method<=8;method++) {
@@ -38,7 +38,7 @@ test('����� ��� �� ������ ������',()
   assert.equal(ampacity({...base, method:'invalid'},6),null);
 });
 
-test('����� ����� �����, ���� ������ �����',()=>{
+test('מכפלת מקדמי אוויר, קרקע וקיבוץ מורחב',()=>{
   const air = {...base,correctionMode:'table',ambient:'45',group:'0',groupCount:'7'};
   near(correction(air).factor, 0.91*0.54);
   assert.equal(correction({...air, groupCount:'11'}),null);
@@ -52,7 +52,7 @@ test('����� ����� �����, ���� ����
   assert.equal(correction({...base, factor:'0'}),null);
 });
 
-test('��� ���, ���� ���, ���� ������ ������ ������',()=>{
+test('מפל אפס, מקדם אפס, רכיב תגובתי ומגבלה מצטברת',()=>{
   assert.equal(voltageDrop({...base,length:0},6,14).percent,0);
   assert.equal(voltageDrop({...base,pf:1},6,14).reactive,0);
   assert.equal(voltageDrop({...base,pf:0},6,14).active,0);
@@ -64,7 +64,7 @@ test('��� ���, ���� ���, ���� ������
   assert.equal(evaluate({...base,previous:'-1'}).candidate,null);
 });
 
-test('����� ��� ����, ������ PVC ���� ��� ��� �����',()=>{
+test('בדיקת סוג מבטח, מגבלות PVC ומצב ללא חתך מתאים',()=>{
   assert.equal(evaluate({...base, breaker:'fuseSmall',rating:'10'}).protection.i2,null);
   assert.equal(evaluate({...base, breaker:'fuseSmall',rating:'25'}).protection.i2,43.75);
   assert.equal(evaluate({...base, breaker:'fuseLarge',rating:'25'}).protection.i2,null);
@@ -74,7 +74,7 @@ test('����� ��� ����, ������ PVC ����
   assert.equal(evaluate({...base, length:'9000000'}).candidate.size,null);
 });
 
-test('���: ���� 5 �����, I�t ���� ���� ����� ����� strict',()=>{
+test('קצר: תקרת 5 שניות, I²t בקצר מהיר וכושר הפסקה strict',()=>{
   const r = shortCircuit(base,6);
   near(r.maxTime,(143*6/500)**2);
   assert.equal(r.thermal,true);
@@ -87,7 +87,7 @@ test('���: ���� 5 �����, I�t ���� ����
   assert.equal(shortCircuit({...base,ikMin:'4000'},6).capacity,null);
 });
 
-test('����� ����, �����, ���� ���� ��� ��������',()=>{
+test('נתיבי הזנה, ענפים, מעגל מזין חסר ומעגליות',()=>{
   const child = {...base,id:'child',parent:'main'};
   const leaf = {...base,id:'leaf',parent:'child'};
   const values = evaluateProject([leaf,child,base]);
@@ -96,11 +96,11 @@ test('����� ����, �����, ���� ���� �
   assert.equal(evaluateProject([leaf,{...child,parent:'leaf'}]).get('child').accumulated,null);
 });
 
-test('����� ����� ���� ������ ���� ����� ���� ����',()=>{
-  const restored = cleanProject({name:'�����',circuits:[base,{...base,id:'next',parent:base.id}]});
+test('ייבוא גיבוי שומר קישורי הזנה ומונע מזהה כפול',()=>{
+  const restored = cleanProject({name:'בדיקה',circuits:[base,{...base,id:'next',parent:base.id}]});
   assert.notEqual(restored.circuits[0].id,base.id);
   assert.equal(restored.circuits[1].parent,restored.circuits[0].id);
-  assert.throws(()=>cleanProject({name:'�����',circuits:[base,base]}));
+  assert.throws(()=>cleanProject({name:'בדיקה',circuits:[base,base]}));
   assert.equal(csvCell('=1+2'),"\"'=1+2\"");
   assert.equal(csvCell('A"B'),'"A""B"');
 });

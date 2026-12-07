@@ -11,18 +11,18 @@ export const fresh = (name = '') => ({
 
 function demo() {
   const a = {
-    ...fresh('���� ���� ����'), phase:'3', section:'25', ib:'54', pf:'0.92', length:'39', rating:'63',
+    ...fresh('הזנה ללוח משנה'), phase:'3', section:'25', ib:'54', pf:'0.92', length:'39', rating:'63',
     factor:'0.96', previous:'0', ikMin:'1600', ikMax:'5.7', breaking:'10', limiting:'no', tripTime:'0.15'
   };
   const b = {
-    ...fresh('����� ����'), use:'light', insulation:'70', section:'1.5', ib:'8', pf:'0.94',
+    ...fresh('תאורת מחסן'), use:'light', insulation:'70', section:'1.5', ib:'8', pf:'0.94',
     length:'32', rating:'10', factor:'1', parent:a.id
   };
   const c = {
-    ...fresh('����� �����'), section:'2.5', ib:'17', pf:'0.86', length:'67', rating:'20',
+    ...fresh('משאבת סחרור'), section:'2.5', ib:'17', pf:'0.86', length:'67', rating:'20',
     factor:'0.91', parent:a.id
   };
-  return { id:makeId(), name:'������ ������', circuits:[a,b,c] };
+  return { id:makeId(), name:'פרויקט לדוגמה', circuits:[a,b,c] };
 }
 
 export function newProject(name) {
@@ -31,10 +31,10 @@ export function newProject(name) {
 
 export function cleanProject(input) {
   if (!input || typeof input.name !== 'string' || !input.name.trim() || !Array.isArray(input.circuits)
-      || input.circuits.length > 1000) throw new Error('���� ������ �� ����');
+      || input.circuits.length > 1000) throw new Error('קובץ פרויקט לא תקין');
   const ids = new Map();
   for (const c of input.circuits) {
-    if (!c || typeof c.id !== 'string' || !c.id || ids.has(c.id)) throw new Error('����� ���� ��� �� ����');
+    if (!c || typeof c.id !== 'string' || !c.id || ids.has(c.id)) throw new Error('זיהוי מעגל חסר או כפול');
     ids.set(c.id, makeId());
   }
   const circuits = input.circuits.map(c => {

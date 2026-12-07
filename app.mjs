@@ -10,7 +10,7 @@ const select = document.querySelector('#projects');
 const importControl = document.querySelector('#import');
 const toast = document.querySelector('#toast');
 const state = restore();
-const pages = {dashboard:'���� ����',circuits:'������',current:'������ ���',reference:'������ ��������',report:'��� ������'};
+const pages = {dashboard:'מרכז בקרה',circuits:'מעגלים',current:'מחשבון זרם',reference:'טבלאות ונוסחאות',report:'דוח פרויקט'};
 const filters = {query:'', status:''};
 let tableId = 1;
 let installEvent;
@@ -19,7 +19,7 @@ let offlineReady = false;
 let currentInput = { phase:'1', power:'', pf:'', volts:'' };
 
 const project = () => state.projects.find(p=>p.id===state.active);
-const circuitName = c => c.name.trim() || '���� ��� ��';
+const circuitName = c => c.name.trim() || 'מעגל ללא שם';
 const route = () => {
   const [page,id] = location.hash.slice(1).split('/');
   return { page:Object.hasOwn(pages,page) ? page : 'dashboard', id };
@@ -35,35 +35,35 @@ const tell = message => {
   toastTimer = setTimeout(()=>{toast.hidden = true;},4200);
 };
 const save = () => {
-  if (!persist(state)) tell('������ �� ����� �����. ������ ����� JSON ���� �������.');
+  if (!persist(state)) tell('הדפדפן לא הצליח לשמור. הורידו גיבוי JSON מדוח הפרויקט.');
 };
 
 function heading(title, description, action = '') {
   return `<div class="section-title"><div><h1>${title}</h1><p class="subtle">${description}</p></div>${action}</div>`;
 }
 
-const newButton = () => btn('add','���� ���','primary','plus');
-const editButton = c => btn('edit','�����','small secondary','',`data-id="${h(c.id)}" aria-label="����� ${h(circuitName(c))}"`);
+const newButton = () => btn('add','מעגל חדש','primary','plus');
+const editButton = c => btn('edit','פתיחה','small secondary','',`data-id="${h(c.id)}" aria-label="פתיחת ${h(circuitName(c))}"`);
 const drop = value => fmt(value,'%');
 const terms = (result, compact = false) => {
   const p = result.protection, v = result.voltage, s = result.short;
   return [
-    ['��� ����� Ib',fmt(result.ib,'A')],['��� ����� Iz',fmt(p.iz,'A')],
-    ['��� ����� I'z',fmt(p.corrected,'A')],['��� ����� I2',fmt(p.i2,'A')],
-    ['���� ����', fmt(v?.active,'V')],['���� ������', fmt(v?.reactive,'V')],
-    ['��� �����', `${drop(v?.percent)} � ${fmt(v?.volts,'V')}`],
-    ['��� �����',drop(result.accumulated)],
-    ['��� ����',fmt(result.candidate?.size,'mm�')],
-    ...compact ? [] : [['���� ��� k',fmt(s.k)],['��� ��� ����',fmt(s.maxTime,'s')],['������ ����� �����',fmt(s.kEnergy,'A�s')]]
+    ['זרם עבודה Ib',fmt(result.ib,'A')],['זרם העמסה Iz',fmt(p.iz,'A')],
+    ['זרם מתוקן I′z',fmt(p.corrected,'A')],['זרם שימוט I₂',fmt(p.i2,'A')],
+    ['רכיב פעיל', fmt(v?.active,'V')],['רכיב תגובתי', fmt(v?.reactive,'V')],
+    ['מפל מקומי', `${drop(v?.percent)} · ${fmt(v?.volts,'V')}`],
+    ['מפל מצטבר',drop(result.accumulated)],
+    ['חתך מוצע',fmt(result.candidate?.size,'mm²')],
+    ...compact ? [] : [['קבוע קצר k',fmt(s.k)],['זמן קצר מרבי',fmt(s.maxTime,'s')],['אנרגיה תרמית מותרת',fmt(s.kEnergy,'A²s')]]
   ];
 };
 
 function circuitTable(circuits, results) {
-  if (!circuits.length) return '<p class="empty">��� ������ �����.</p>';
-  return table(['����','��� �����','��� ������','��� �����','��� �����','�����','�����'],
+  if (!circuits.length) return '<p class="empty">אין מעגלים להצגה.</p>';
+  return table(['מעגל','זרם עבודה','חתך לבדיקה','מפל מקומי','מפל מצטבר','סטטוס','פעולה'],
     circuits.map(c=>{
       const r = results.get(c.id);
-      return [`<strong>${h(circuitName(c))}</strong>`,fmt(r.ib,'A'),fmt(r.size,'mm�'),drop(r.voltage?.percent),
+      return [`<strong>${h(circuitName(c))}</strong>`,fmt(r.ib,'A'),fmt(r.size,'mm²'),drop(r.voltage?.percent),
         drop(r.accumulated),badge(r.status),editButton(c)];
     }));
 }
@@ -74,25 +74,25 @@ function dashboard(p, results) {
   const failures = entries.filter(([,r])=>r.failures);
   const pending = entries.filter(([,r])=>r.pending);
   const metrics = [
-    ['������ �������',fmt(entries.length),'circuits','�� ������� �������'],
-    ['������ �� �����',fmt(failures.length),'alert','��� ���� ������ �������'],
-    ['������ ������',fmt(pending.reduce((sum,[,r])=>sum+r.pending,0)),'clock',`�?${pending.length} ������`],
-    ['��� ����� ����',drop(sorted[0]?.[1].voltage.percent),'activity','����� ������ ������ 3%']
+    ['מעגלים בפרויקט',fmt(entries.length),'circuits','כל המעגלים הפעילים'],
+    ['מעגלים עם חריגה',fmt(failures.length),'alert','לפי תנאי הבדיקה שהוגדרו'],
+    ['בדיקות פתוחות',fmt(pending.reduce((sum,[,r])=>sum+r.pending,0)),'clock',`ב־${pending.length} מעגלים`],
+    ['מפל מקומי מרבי',drop(sorted[0]?.[1].voltage.percent),'activity','מגבלת המסלול המצטבר 3%']
   ];
-  const chart = sorted.length ? sorted.map(([c,r])=>`<div class="chart-row"><div class="chart-label"><span>${h(circuitName(c))}</span><b>${drop(r.voltage.percent)}</b></div><div class="track ${r.voltage.percent>limit?'over':''}"><span style="--w:${Math.min(100,r.voltage.percent/limit*100)}%"></span></div></div>`).join('') : '<p class="subtle">��� ��� ����� ���� ���� ������ �����.</p>';
+  const chart = sorted.length ? sorted.map(([c,r])=>`<div class="chart-row"><div class="chart-label"><span>${h(circuitName(c))}</span><b>${drop(r.voltage.percent)}</b></div><div class="track ${r.voltage.percent>limit?'over':''}"><span style="--w:${Math.min(100,r.voltage.percent/limit*100)}%"></span></div></div>`).join('') : '<p class="subtle">מפל מתח יופיע לאחר הזנת נתונים למעגל.</p>';
   const alerts = [...failures,...pending.filter(([,r])=>!r.failures)].slice(0,6).map(([c,r])=>{
-    const why = r.checks.filter(([ok])=>r.failures ? ok === false : ok === null).map(([,label])=>label).join(' � ');
+    const why = r.checks.filter(([ok])=>r.failures ? ok === false : ok === null).map(([,label])=>label).join(' · ');
     return `<button type="button" class="alert" data-action="edit" data-id="${h(c.id)}"><strong>${h(circuitName(c))}</strong> ${badge(r.status)}<small>${h(why)}</small></button>`;
-  }).join('') || '<p class="subtle">��� ������ �� ������ ������ �����.</p>';
-  return `<section class="hero"><div><h1>���� ����</h1><p>${h(p.name)} � ���� �����, ���� ��� ������ ���</p></div>${newButton()}</section>
+  }).join('') || '<p class="subtle">אין חריגות או בדיקות פתוחות להצגה.</p>';
+  return `<section class="hero"><div><h1>מרכז בקרה</h1><p>${h(p.name)} · מעקב העמסה, מפלי מתח והגנות קצר</p></div>${newButton()}</section>
     <div class="metrics">${metrics.map(([label,value,glyph,note])=>`<div class="metric"><div class="metric-head"><span>${label}</span>${icon(glyph)}</div><strong class="value">${value}</strong><small>${note}</small></div>`).join('')}</div>
     <div class="grid-main">
       <div class="stack">
-        ${panel('������ �������',circuitTable(p.circuits.slice(0,7),results) + (p.circuits.length>7 ? '<div class="panel-body"><a href="#circuits">��� �������</a></div>' : ''),'������ ��� ��� ������ ������ ��� ����')}
+        ${panel('מעגלים בפרויקט',circuitTable(p.circuits.slice(0,7),results) + (p.circuits.length>7 ? '<div class="panel-body"><a href="#circuits">לכל המעגלים</a></div>' : ''),'תוצאות לפי חתך הבדיקה שהוגדר לכל מעגל')}
       </div>
       <div class="stack">
-        ${panel('������ ������� ������',`<div class="panel-body">${alerts}</div>`)}
-        ${panel('���� ���� ������� �����',`<div class="panel-body">${chart}</div>`,'�� ����� ������, ��� ��� �����')}
+        ${panel('חריגות ונתונים להשלמה',`<div class="panel-body">${alerts}</div>`)}
+        ${panel('מפלי המתח הגבוהים ביותר',`<div class="panel-body">${chart}</div>`,'עד חמישה מעגלים, לפי מפל מקומי')}
       </div>
     </div>`;
 }
@@ -104,27 +104,27 @@ function listRows(p, results) {
 }
 
 function circuitList(p, results) {
-  return heading('������','�����, ����� ������� ����� ��� ���� �������',newButton()) +
-    panel('����� �������',`<div class="panel-body filters"><input id="filter-query" type="search" aria-label="����� ��� �� ����" placeholder="����� ����" value="${h(filters.query)}"><select id="filter-status" aria-label="����� ��� ���">
-    ${[['','�� ������'],['fail','�� �����'],['pending','������ ������'],['pass','���� �������']].map(([value,label])=>`<option value="${value}" ${value===filters.status?'selected':''}>${label}</option>`).join('')}</select></div><div id="circuit-list">${listRows(p,results)}</div>`);
+  return heading('מעגלים','עריכה, חיפוש ותוצאות חישוב לכל מעגל בפרויקט',newButton()) +
+    panel('רשימת המעגלים',`<div class="panel-body filters"><input id="filter-query" type="search" aria-label="חיפוש לפי שם מעגל" placeholder="חיפוש מעגל" value="${h(filters.query)}"><select id="filter-status" aria-label="סינון לפי מצב">
+    ${[['','כל המצבים'],['fail','עם חריגה'],['pending','בדיקות פתוחות'],['pass','עומד בבדיקות']].map(([value,label])=>`<option value="${value}" ${value===filters.status?'selected':''}>${label}</option>`).join('')}</select></div><div id="circuit-list">${listRows(p,results)}</div>`);
 }
 
 function resultsView(r) {
-  const missing = r.previous === null ? notice('���� ����� ���. ���� ��� ������ ������ �� ���� ������ ����.') : '';
-  const issue = r.short.relation ? notice('��� ���� ������ ���� ������ ���� ���� ������. ���� �� ����.') : '';
-  const rcd = r.short.timeRaw > 5 ? notice('���� ��� ������ ���� ������ ���� �?5 �����. ���� �� ������ ����� ��� ���� ��� ���� 10(�).') : '';
-  const choice = r.candidate ? `<p class="subtle">${r.candidate.reason}</p>${r.candidate.size !== null && r.candidate.size !== r.size ? btn('use-section','���� ���� �����','small secondary') : ''}` : '';
+  const missing = r.previous === null ? notice('המפל הקודם חסר. הצעת חתך אפשרית מבוססת על המפל המקומי בלבד.') : '';
+  const issue = r.short.relation ? notice('זרם הקצר המזערי גדול מהמרבי לאחר המרת יחידות. בדקו את הקלט.') : '';
+  const rcd = r.short.timeRaw > 5 ? notice('הזמן לפי הנוסחה לפני ההגבלה גדול מ־5 שניות. בדקו את הדרישה למפסק מגן נוסף לפי תקנה 10(ג).') : '';
+  const choice = r.candidate ? `<p class="subtle">${r.candidate.reason}</p>${r.candidate.size !== null && r.candidate.size !== r.size ? btn('use-section','החלת החתך המוצע','small secondary') : ''}` : '';
   const ratings = r.breakerOptions.map(x=>`<option value="${x}">${x} A</option>`).join('');
-  const protector = ratings ? `<label class="field"><span>����� ������ ������� ���� �����</span><select id="apply-rating"><option value="">����� ��� ����</option>${ratings}</select><small>��� ����� ���� ���. ����� ���� ������ ��� ����� ���� ������.</small></label>` : '';
-  return `${badge(r.status)}${r.coeff ? line('���� ����� c',fmt(r.coeff.factor)) : ''}
+  const protector = ratings ? `<label class="field"><span>זרמים נקובים אפשריים לחתך שנבדק</span><select id="apply-rating"><option value="">בחירת זרם נקוב</option>${ratings}</select><small>לפי העמסה ומפל מתח. התאמת הקצר מחושבת לפי נתוני הדגם שתזינו.</small></label>` : '';
+  return `${badge(r.status)}${r.coeff ? line('מקדם תיקון c',fmt(r.coeff.factor)) : ''}
     ${terms(r).map(([label,value])=>line(label,value)).join('')}
     ${missing}${issue}${rcd}${choice}${protector}
-    <div style="margin-top:14px"><h3>������ ���� ���</h3>${r.checks.map(([status,label,detail])=>`<div class="result-line"><span>${label}<br><small class="subtle">${detail}</small></span>${checkBadge(status)}</div>`).join('')}</div>`;
+    <div style="margin-top:14px"><h3>בדיקות תנאי הסף</h3>${r.checks.map(([status,label,detail])=>`<div class="result-line"><span>${label}<br><small class="subtle">${detail}</small></span>${checkBadge(status)}</div>`).join('')}</div>`;
 }
 
 function parents(p,c) {
   const byId = new Map(p.circuits.map(other=>[other.id,other]));
-  const options = [['','��� ���� ����']];
+  const options = [['','מפל קודם ידני']];
   for (const other of p.circuits) {
     const seen = new Set();
     let id = other.id;
@@ -134,7 +134,7 @@ function parents(p,c) {
     }
     if (id !== c.id) options.push([other.id,circuitName(other)]);
   }
-  if (c.parent && !options.some(([id])=>id === c.parent)) options.push([c.parent,'���� ���� ��� �� �����']);
+  if (c.parent && !options.some(([id])=>id === c.parent)) options.push([c.parent,'מעגל מזין חסר או מעגלי']);
   return options;
 }
 
@@ -145,49 +145,49 @@ function circuitEdit(p,c,r) {
   const gap = buriedGaps[Number(c.group)-5];
   const groups = fields.group[2].filter(([id])=>id==='' || (air ? id<5 : id>=5));
   const corrections = tableFactors ? shown(['ambient']) + (air ? '' : shown(['ground']) + (c.ground==='direct' ? shown(['soil']) : ''))
-    + field('group',c,groups) + (c.group==='' ? '' : shown(['groupCount'])) + (gap ? field('gap',c,[['','���� �����'],...gap.map(x=>[x,x])]) : '') : shown(['factor']);
-  return heading(h(circuitName(c)),'����� ������ ������ ���� �����',`<div class="actions"><a class="button secondary" href="#circuits">������ �������</a>${btn('copy','�����')}${btn('remove','�����','danger')}</div>`) +
+    + field('group',c,groups) + (c.group==='' ? '' : shown(['groupCount'])) + (gap ? field('gap',c,[['','בחרו מרווח'],...gap.map(x=>[x,x])]) : '') : shown(['factor']);
+  return heading(h(circuitName(c)),'ערכים נשמרים מקומית לאחר עריכה',`<div class="actions"><a class="button secondary" href="#circuits">לרשימת המעגלים</a>${btn('copy','שכפול')}${btn('remove','מחיקה','danger')}</div>`) +
     `<div class="grid-main">
-    ${panel('����� �����',`<form id="editor" class="panel-body">
-      ${group('���� �����',shown(['name','use','phase','input',c.input==='power'?'power':'ib',...(c.input==='power'?['volts']:[]),'pf']))}
-      ${group('��� ������',shown(['material','insulation','method','section','length','reactance','correctionMode'])+corrections)}
-      ${group('���� ������ ����',shown(['breaker','rating'])+field('parent',c,parents(p,c))+(c.parent?'':shown(['previous'])))}
-      ${group('��� ������ ����',shown(['ikMin','tripTime','limiting','energy','ikMax','breaking','notes']))}
+    ${panel('נתוני המעגל',`<form id="editor" class="panel-body">
+      ${group('מעגל והזנה',shown(['name','use','phase','input',c.input==='power'?'power':'ib',...(c.input==='power'?['volts']:[]),'pf']))}
+      ${group('כבל והתקנה',shown(['material','insulation','method','section','length','reactance','correctionMode'])+corrections)}
+      ${group('מבטח ומסלול הזנה',shown(['breaker','rating'])+field('parent',c,parents(p,c))+(c.parent?'':shown(['previous'])))}
+      ${group('קצר ונתוני יצרן',shown(['ikMin','tripTime','limiting','energy','ikMax','breaking','notes']))}
     </form>`)}
-    ${panel('������ �����',`<div id="computed" class="panel-body" aria-live="polite">${resultsView(r)}</div>`,'����� ��� ������� ������','result-panel')}</div>`;
+    ${panel('תוצאות ובקרה',`<div id="computed" class="panel-body" aria-live="polite">${resultsView(r)}</div>`,'בדיקה לפי הנתונים שהוזנו','result-panel')}</div>`;
 }
 
 function currentResults() {
   const calculated = loadCurrent(currentInput);
   const comparison = ['1','3'].map(phase=>{
     const r = loadCurrent({...currentInput,phase,volts:''});
-    return [phase==='1'?'��?���� � 230 V':'���?���� � 400 V',fmt(r?.current,'A')];
+    return [phase==='1'?'חד־פאזי · 230 V':'תלת־פאזי · 400 V',fmt(r?.current,'A')];
   });
-  return `${line('��� �����',fmt(calculated?.current,'A'))}${line('���� �����',fmt(calculated?.kva,'kVA'))}
-    ${line('��� ����� ������',fmt(calculated?.u,'V'))}<h3 style="margin-top:20px">������ ���� �������</h3>${table(['����','���'],comparison)}`;
+  return `${line('זרם מחושב',fmt(calculated?.current,'A'))}${line('הספק מדומה',fmt(calculated?.kva,'kVA'))}
+    ${line('מתח ששימש בחישוב',fmt(calculated?.u,'V'))}<h3 style="margin-top:20px">השוואה במתח נומינלי</h3>${table(['הזנה','זרם'],comparison)}`;
 }
 
 function currentView() {
-  return heading('������ ���','����� ��� ���� ����, ��� ����� ����') +
-    `<div class="grid-main">${panel('����� �����',`<form id="current-form" class="panel-body form-grid">${['phase','power','volts','pf'].map(key=>field(key,currentInput)).join('')}</form>`)}
-    ${panel('�����',`<div id="current-results" class="panel-body">${currentResults()}</div>`)}</div>
-    ${panel('����� ������',`<div class="panel-body"><code class="formula">I = 1,000 x P / (U x cos� x F)</code><p class="subtle">F ���� 1 ���?���� ������ 3 ����?���� �����. ��� ���?���� ���� ��� �����.</p></div>`)}`;
+  return heading('מחשבון זרם','חישוב לפי הספק פעיל, מתח ומקדם הספק') +
+    `<div class="grid-main">${panel('נתוני העומס',`<form id="current-form" class="panel-body form-grid">${['phase','power','volts','pf'].map(key=>field(key,currentInput)).join('')}</form>`)}
+    ${panel('תוצאה',`<div id="current-results" class="panel-body">${currentResults()}</div>`)}</div>
+    ${panel('נוסחת החישוב',`<div class="panel-body"><code class="formula">I = 1,000 × P / (U × cosφ × F)</code><p class="subtle">F שווה 1 בחד־פאזי ולשורש 3 בתלת־פאזי מאוזן. מתח תלת־פאזי נמדד בין פאזות.</p></div>`)}`;
 }
 
 function reportView(p,results) {
   const today = new Intl.DateTimeFormat('he-IL',{dateStyle:'long',timeZone:'Asia/Jerusalem'}).format(new Date());
   const rows = p.circuits.map(c=>{
     const r = results.get(c.id);
-    return [h(circuitName(c)),fmt(r.ib,'A'),fmt(r.size,'mm�'),fmt(r.protection.corrected,'A'),drop(r.accumulated),badge(r.status)];
+    return [h(circuitName(c)),fmt(r.ib,'A'),fmt(r.size,'mm²'),fmt(r.protection.corrected,'A'),drop(r.accumulated),badge(r.status)];
   });
-  return heading(`��� � ${h(p.name)}`,`${today} � ${p.circuits.length} ������`) +
-    `<div class="actions report-actions" style="margin-bottom:17px">${btn('print','����� / ����� �?PDF','primary','report')}${btn('csv','����� CSV')}${btn('backup','����� JSON')}${btn('import','����� ������')}${btn('rename','����� �� ������')}</div>
-    ${notice('���� ���� ������ �������� ��� ��� ������. �� ���� �� ����� ������, ����� ����� ����� ����� ����� �����.')}
-    ${panel('����� ������',table(['����','Ib','���','I'z','��� �����','�����'],rows))}
+  return heading(`דוח · ${h(p.name)}`,`${today} · ${p.circuits.length} מעגלים`) +
+    `<div class="actions report-actions" style="margin-bottom:17px">${btn('print','הדפסה / שמירה כ־PDF','primary','report')}${btn('csv','ייצוא CSV')}${btn('backup','גיבוי JSON')}${btn('import','ייבוא פרויקט')}${btn('rename','שינוי שם פרויקט')}</div>
+    ${notice('הדוח מסכם בדיקות חישוביות לפי קלט המשתמש. יש לאמת את התאמת ההתקנה, נתוני היצרן ותנאי ההגנה במתקן בפועל.')}
+    ${panel('סיכום מעגלים',table(['מעגל','Ib','חתך','I′z','מפל מצטבר','סטטוס'],rows))}
     ${p.circuits.map(c=>{
       const r = results.get(c.id);
       return panel(h(circuitName(c)),`<div class="panel-body"><div class="form-grid">
-       <div>${line('����',`${h(tripNames[c.breaker])} � ${fmt(r.rating,'A')}`)}${terms(r,true).map(([title,value])=>line(title,value)).join('')}</div>
+       <div>${line('מבטח',`${h(tripNames[c.breaker])} · ${fmt(r.rating,'A')}`)}${terms(r,true).map(([title,value])=>line(title,value)).join('')}</div>
        <div>${r.checks.map(([ok,title])=>line(title,checkBadge(ok))).join('')}</div>
        ${c.notes ? `<p class="wide" style="white-space:pre-wrap">${h(c.notes)}</p>` : ''}</div></div>`);
     }).join('')}`;
@@ -204,7 +204,7 @@ function render() {
 }
 
 function ask(title, label, initial, execute) {
-  dialog.innerHTML = `<form id="name-form"><h2>${title}</h2><label class="field"><span>${label}</span><input name="title" value="${h(initial)}" maxlength="150" required autofocus></label><div class="actions" style="margin-top:14px"><button class="button primary" type="submit">�����</button>${btn('close','�����')}</div></form>`;
+  dialog.innerHTML = `<form id="name-form"><h2>${title}</h2><label class="field"><span>${label}</span><input name="title" value="${h(initial)}" maxlength="150" required autofocus></label><div class="actions" style="margin-top:14px"><button class="button primary" type="submit">שמירה</button>${btn('close','ביטול')}</div></form>`;
   dialog.querySelector('form').onsubmit = event => {
     event.preventDefault();
     const text = new FormData(event.currentTarget).get('title').trim();
@@ -220,15 +220,15 @@ function showInstall() {
     prompt.prompt().catch(()=>showInstall());
     return;
   }
-  dialog.innerHTML = `<h2>����� ElectroPro</h2><p><strong>������</strong> � ���� �?Safari, ���� �� �����, ���� ?����� ���� ����? ������� ?����� ������ �������? �� ������� ������.</p>
-    <p><strong>�����</strong> � ���� �?Chrome, ���� �� ?, ���� ?����� ���� ����? ��� ?�����?.</p>
-    <p>���� ��� ��� �� ����� ���� ������� ������ ?���� ��� �������?.</p>${btn('close','�����','primary')}`;
+  dialog.innerHTML = `<h2>התקנת ElectroPro</h2><p><strong>אייפון</strong> · פתחו ב־Safari, לחצו על שיתוף, בחרו ״הוספה למסך הבית״ והפעילו ״פתיחה כיישום אינטרנט״ אם האפשרות מופיעה.</p>
+    <p><strong>גלקסי</strong> · פתחו ב־Chrome, לחצו על ⋮, בחרו ״הוספה למסך הבית״ ואז ״התקנה״.</p>
+    <p>פתחו פעם אחת עם חיבור לרשת והמתינו לחיווי ״זמין ללא אינטרנט״.</p>${btn('close','סגירה','primary')}`;
   dialog.showModal();
 }
 
 function exportCsv(p) {
   const computed = evaluateProject(p.circuits);
-  const rows = [['����','��� ����� (A)','��� (��?�)','���� (A)','Iz (A)','Iz ����� (A)','I2 (A)','��� ����� (%)','��� ���� (%)','��� ����� (%)','��� ���� (��?�)','������','������ ������','�����']];
+  const rows = [['מעגל','זרם עבודה (A)','חתך (ממ״ר)','מבטח (A)','Iz (A)','Iz מתוקן (A)','I2 (A)','מפל מקומי (%)','מפל קודם (%)','מפל מצטבר (%)','חתך מוצע (ממ״ר)','חריגות','בדיקות פתוחות','הערות']];
   for (const c of p.circuits) {
     const r = computed.get(c.id);
     rows.push([circuitName(c),r.ib,r.size,r.rating,r.protection.iz,r.protection.corrected,r.protection.i2,r.voltage?.percent,r.previous,r.accumulated,r.candidate?.size,
@@ -304,16 +304,16 @@ document.addEventListener('click',event=>{
   const p = project(), c = p.circuits.find(item=>item.id===route().id);
   switch (action.dataset.action) {
     case 'add': {
-      const item = fresh(`���� ${p.circuits.length+1}`);
+      const item = fresh(`מעגל ${p.circuits.length+1}`);
       p.circuits.push(item); save(); move('circuits/'+item.id); break;
     }
     case 'edit': move('circuits/'+action.dataset.id); break;
     case 'copy': {
-      const duplicate = { ...c,id:fresh().id,name:circuitName(c)+' (����)' };
+      const duplicate = { ...c,id:fresh().id,name:circuitName(c)+' (עותק)' };
       p.circuits.push(duplicate); save(); move('circuits/'+duplicate.id); break;
     }
     case 'remove': {
-      dialog.innerHTML = `<h2>����� �� ${h(circuitName(c))}?</h2><p>������� ������ ���� ����� ��� ���� ����� ����� �� ������ ���� ������.</p><div class="actions">${btn('confirm-remove','����� ����','danger')}${btn('close','�����')}</div>`;
+      dialog.innerHTML = `<h2>למחוק את ${h(circuitName(c))}?</h2><p>במעגלים שהוזנו ממנו בדיקת מפל המתח תישאר פתוחה עד לבחירת הזנה חלופית.</p><div class="actions">${btn('confirm-remove','מחיקת מעגל','danger')}${btn('close','ביטול')}</div>`;
       dialog.showModal(); break;
     }
     case 'confirm-remove':
@@ -321,10 +321,10 @@ document.addEventListener('click',event=>{
       dialog.close(); save(); move('circuits'); break;
     case 'use-section': {
       const size = evaluateProject(p.circuits).get(c.id).candidate?.size;
-      if (size) { saveEdited(c,'section',String(size)); render(); tell('��� ������ �����'); }
+      if (size) { saveEdited(c,'section',String(size)); render(); tell('חתך הבדיקה עודכן'); }
       break;
     }
-    case 'rename': ask('����� �� ������','�� �������',p.name,name=>{p.name=name; save(); render();}); break;
+    case 'rename': ask('שינוי שם פרויקט','שם הפרויקט',p.name,name=>{p.name=name; save(); render();}); break;
     case 'print': window.print(); break;
     case 'csv': exportCsv(p); break;
     case 'backup': download('ElectroPro-project.json',JSON.stringify({schema:'electropro',version:1,project:p},null,2),'application/json'); break;
@@ -344,9 +344,9 @@ importControl.addEventListener('change',async () => {
     const p = cleanProject(backup.project);
     state.active = p.id;
     state.projects.push(p);
-    save(); move('dashboard'); tell('������ ���� ������� ���');
+    save(); move('dashboard'); tell('הגיבוי נטען כפרויקט חדש');
   } catch {
-    tell('�� ���� ����� �� �����. ���� ����� JSON �� ElectroPro.');
+    tell('לא ניתן לייבא את הקובץ. בחרו גיבוי JSON של ElectroPro.');
   } finally {
     importControl.value = '';
   }
@@ -355,7 +355,7 @@ importControl.addEventListener('change',async () => {
 const theme = document.querySelector('#theme');
 function applyTheme(value) {
   document.documentElement.dataset.theme = value;
-  const label = value === 'dark' ? '��� ����' : '��� ���';
+  const label = value === 'dark' ? 'מצב בהיר' : 'מצב כהה';
   theme.innerHTML = `${icon(value === 'dark' ? 'sun' : 'moon')}<span>${label}</span>`;
   theme.setAttribute('aria-label',label);
 }
@@ -368,24 +368,24 @@ theme.onclick = () => {
   try { localStorage.setItem('electropro.theme',value); } catch {}
 };
 const create = document.querySelector('#new-project');
-create.innerHTML = icon('plus')+'������ ���';
-create.onclick = ()=>ask('������ ���','�� �������','',name=>{
+create.innerHTML = icon('plus')+'פרויקט חדש';
+create.onclick = ()=>ask('פרויקט חדש','שם הפרויקט','',name=>{
   const p = newProject(name);
   state.projects.push(p); state.active = p.id; save(); move('dashboard');
 });
 const reportButton = document.querySelector('#report-button');
-reportButton.innerHTML = icon('report')+'��� ������';
+reportButton.innerHTML = icon('report')+'דוח וייצוא';
 reportButton.onclick = ()=>move('report');
 const install = document.querySelector('#install');
-install.innerHTML = icon('install')+'<span>����� ��������</span>';
-install.setAttribute('aria-label','����� ��������');
+install.innerHTML = icon('install')+'<span>התקנת אפליקציה</span>';
+install.setAttribute('aria-label','התקנת אפליקציה');
 install.onclick = showInstall;
 addEventListener('beforeinstallprompt',event=>{event.preventDefault(); installEvent=event;});
 
 function connectivity() {
   const message = offlineReady
-    ? (navigator.onLine ? '���� ��� �������' : '����� ��� �������')
-    : (navigator.onLine ? '����� � ���� ���� �� ������' : '��� ����� ����');
+    ? (navigator.onLine ? 'זמין ללא אינטרנט' : 'עבודה ללא אינטרנט')
+    : (navigator.onLine ? 'מחובר · מכין גישה לא מקוונת' : 'אין חיבור לרשת');
   for (const el of document.querySelectorAll('#connection,#mobile-connection')) el.textContent = message;
 }
 if ('serviceWorker' in navigator) {
@@ -393,7 +393,7 @@ if ('serviceWorker' in navigator) {
     offlineReady = true;
     connectivity();
   }).catch(()=>{
-    for (const el of document.querySelectorAll('#connection,#mobile-connection')) el.textContent = '���� �� ������ �� �����';
+    for (const el of document.querySelectorAll('#connection,#mobile-connection')) el.textContent = 'גישה לא מקוונת לא זמינה';
   });
 }
 addEventListener('online',connectivity);
