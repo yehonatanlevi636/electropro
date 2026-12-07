@@ -1,9 +1,9 @@
-const version = 'v2.0.2-access';
+const version = 'v2.0.3-access';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
-  './', './index.html', './style.css', './login.css', './login.mjs', './access-client.mjs',
+  './', './index.html', './style.css', './login.css?v=216', './login.mjs', './access-client.mjs',
   './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const urls = new Set(files.map(path => new URL(path,scope).href));

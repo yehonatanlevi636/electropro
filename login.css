@@ -1,11 +1,14 @@
 .access-gate { min-height:100svh; display:grid; place-items:center; padding:18px; }
-.access-card { width:min(100%,390px); padding:var(--space-lg,24px); background:var(--surface,#172334); border:1px solid var(--line,#3b4b61); border-radius:16px; }
+.access-card { width:min(100%,390px); padding:24px; background:var(--panel,#fff); color:var(--ink,#162838); border:1px solid var(--line,#dbe4e9); border-radius:16px; box-shadow:var(--shadow); }
 .access-brand { display:flex; align-items:center; gap:10px; margin-bottom:24px; }
 #access-gate h1 { font-size:1.6rem; margin:0 0 8px; }
-#access-status { margin:0 0 20px; }
+#access-status { margin:0 0 20px; color:var(--muted,#516679); }
 #access-gate form { display:grid; gap:12px; }
 #access-gate label,#access-create label { display:grid; gap:4px; }
 #access-gate input,#access-create input { width:100%; }
+#access-gate label { font-weight:650; }
+#access-gate input { min-height:44px; padding:8px 12px; font-size:16px; background:var(--raised,#f7f9fb); color:var(--ink,#162838); }
+#access-gate input::placeholder { color:var(--muted,#516679); opacity:1; }
 #access-gate form[hidden],#protected-workspace[hidden],#access-gate[hidden] { display:none; }
 .access-admin-head, #access-create, #access-members li { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .access-admin-bar:has(#access-admin:not([hidden])) { padding:10px 18px; border-bottom:1px solid var(--line,#3b4b61); }
@@ -15,5 +18,5 @@
 @media print { .access-admin-bar { display:none!important; } }
 #access-members { padding:0; list-style:none; }
 #access-members li { padding:10px 0; border-top:1px solid var(--line,#3b4b61); overflow-wrap:anywhere; }
-#access-issued { margin:12px 0; padding:10px; background:var(--surface,#172334); border-radius:8px; overflow-wrap:anywhere; }
+#access-issued { margin:12px 0; padding:10px; background:var(--accent-soft,#dff5ef); color:var(--ink,#162838); border-radius:8px; overflow-wrap:anywhere; }
 #access-issued output { display:block; user-select:all; }
