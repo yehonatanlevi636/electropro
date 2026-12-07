@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b28">
+  <meta name="description" content="כלי תכנון ובקרה למעגלי חשמל במתח נמוך">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./login.css">
+  <title>ElectroPro | תכנון מעגלי חשמל</title>
+</head>
+<body>
+  <section id="access-gate" class="access-gate" aria-label="כניסה ל־ElectroPro">
+    <div class="access-card">
+      <div class="access-brand"><span class="brand-mark" aria-hidden="true">ϟ</span><strong dir="ltr">ElectroPro</strong></div>
+      <h1 id="access-title">כניסה לאפליקציה</h1>
+      <p id="access-status" aria-live="polite">בודק גישה…</p>
+      <form id="access-login" hidden>
+        <label>כתובת דוא״ל<input required type="email" name="email" autocomplete="username" dir="ltr" maxlength="254"></label>
+        <label>סיסמה<input required type="password" name="password" autocomplete="current-password" dir="ltr"></label>
+        <button class="button primary" type="submit">כניסה</button>
+      </form>
+      <form id="access-password" hidden>
+        <label>סיסמה זמנית<input required type="password" name="currentPassword" autocomplete="current-password" dir="ltr"></label>
+        <label>סיסמה חדשה<input required type="password" name="password" autocomplete="new-password" dir="ltr" minlength="12"></label>
+        <button class="button primary" type="submit">שמירת סיסמה</button>
+        <button class="button" type="button" id="access-back">חזרה לכניסה</button>
+      </form>
+      <button class="button" type="button" id="access-retry" hidden>בדיקה מחדש</button>
+    </div>
+  </section>
+  <a class="skip" id="workspace-skip" href="#main" hidden>דילוג לתוכן</a>
+  <div class="shell" id="protected-workspace" hidden inert>
+    <aside class="rail" aria-label="ניווט ראשי">
+      <a class="brand" href="#dashboard"><span class="brand-mark" aria-hidden="true">ϟ</span><span><b dir="ltr">ElectroPro</b><small>תכנון חשמל במתח נמוך</small></span></a>
+      <nav id="nav"></nav>
+      <div class="rail-bottom"><button type="button" class="rail-action" id="theme"></button><button type="button" class="rail-action" id="install"></button><span class="rail-version"><i></i><span id="connection">טוען מצב לא מקוון</span></span></div>
+    </aside>
+    <div class="workspace">
+      <header class="top"><div class="top-project"><label for="projects">פרויקט</label><select id="projects"></select></div><div class="top-actions"><button id="new-project" type="button" class="button secondary"></button><button id="report-button" type="button" class="button secondary"></button><button id="access-admin" type="button" class="button secondary" hidden>ניהול משתמשים</button><button id="access-logout" type="button" class="button secondary">יציאה</button></div></header>
+      <main id="main" tabindex="-1"></main>
+      <footer class="footer"><span dir="ltr">ElectroPro</span><span id="mobile-connection"></span><span>כלי עזר לתכנון. תוצאות הבדיקות מוגבלות לקלט ולמודל המוצגים.</span></footer>
+    </div>
+  </div>
+  <dialog id="dialog" dir="rtl"></dialog>
+  <dialog id="access-admin-dialog" dir="rtl" aria-label="ניהול משתמשים">
+    <div class="access-admin-head"><h2>ניהול משתמשים</h2><button class="button" type="button" id="access-admin-close">סגירה</button></div>
+    <form id="access-create">
+      <label>דוא״ל לכניסה<input required type="email" name="email" dir="ltr" maxlength="254"></label>
+      <button class="button primary" type="submit">פתיחת חשבון</button>
+    </form>
+    <div id="access-issued" hidden>
+      <p>העתק את הסיסמה הזמנית. המשתמש יתבקש לבחור סיסמה משלו בכניסה הראשונה.</p>
+      <output dir="ltr"></output>
+    </div>
+    <p id="access-admin-status" role="status"></p>
+    <ul id="access-members"></ul>
+  </dialog>
+  <input id="import" type="file" accept=".json,application/json" hidden>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <noscript>יש להפעיל JavaScript כדי להשתמש באפליקציה.</noscript>
+  <script type="module" src="./login.mjs"></script>
+</body>
+</html>

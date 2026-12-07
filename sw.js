@@ -1,4 +1,4 @@
-const version = 'v1.0.3';
+const version = 'v1.0.4';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
@@ -19,7 +19,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (!url.href.startsWith(scope)) return;
+  if (!url.href.startsWith(scope) || url.pathname.startsWith(new URL('./access-preview/',scope).pathname)) return;
   if (event.request.mode === 'navigate') {
     event.respondWith(caches.open(cacheName).then(async cache =>
       await cache.match(new URL('./index.html',scope).href) || await fetch(event.request)));
