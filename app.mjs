@@ -109,17 +109,44 @@ function circuitList(p, results) {
     ${[['','כל המצבים'],['fail','עם חריגה'],['pending','בדיקות פתוחות'],['pass','עומד בבדיקות']].map(([value,label])=>`<option value="${value}" ${value===filters.status?'selected':''}>${label}</option>`).join('')}</select></div><div id="circuit-list">${listRows(p,results)}</div>`);
 }
 
-function resultsView(r) {
+function circuitDetails(key, title, content, opened = false) {
+  return `<details class="circuit-details" data-details="${key}"${opened ? ' open' : ''}><summary>${title}</summary><div class="circuit-details-body">${content}</div></details>`;
+}
+
+function resultsView(r, expanded = false) {
   const missing = r.previous === null ? notice('המפל הקודם חסר. הצעת חתך אפשרית מבוססת על המפל המקומי בלבד.') : '';
   const issue = r.short.relation ? notice('זרם הקצר המזערי גדול מהמרבי לאחר המרת יחידות. בדקו את הקלט.') : '';
   const rcd = r.short.timeRaw > 5 ? notice('הזמן לפי הנוסחה לפני ההגבלה גדול מ־5 שניות. בדקו את הדרישה למפסק מגן נוסף לפי תקנה 10(ג).') : '';
   const choice = r.candidate ? `<p class="subtle">${r.candidate.reason}</p>${r.candidate.size !== null && r.candidate.size !== r.size ? btn('use-section','החלת החתך המוצע','small secondary') : ''}` : '';
   const ratings = r.breakerOptions.map(x=>`<option value="${x}">${x} A</option>`).join('');
   const protector = ratings ? `<label class="field"><span>זרמים נקובים אפשריים לחתך שנבדק</span><select id="apply-rating"><option value="">בחירת זרם נקוב</option>${ratings}</select><small>לפי העמסה ומפל מתח. התאמת הקצר מחושבת לפי נתוני הדגם שתזינו.</small></label>` : '';
-  return `${badge(r.status)}${r.coeff ? line('מקדם תיקון c',fmt(r.coeff.factor)) : ''}
-    ${terms(r).map(([label,value])=>line(label,value)).join('')}
-    ${missing}${issue}${rcd}${choice}${protector}
-    <div style="margin-top:14px"><h3>בדיקות תנאי הסף</h3>${r.checks.map(([status,label,detail])=>`<div class="result-line"><span>${label}<br><small class="subtle">${detail}</small></span>${checkBadge(status)}</div>`).join('')}</div>`;
+  const overload = [r.protection.order, r.protection.trip, r.protection.pvc];
+  const breakerStatus = overload.includes(false) ? false : overload.includes(null) ? null : true;
+  return `<div class="circuit-results">
+    <section class="result-summary"><h3>מפל מתח וחתך</h3>
+      ${line('מפל מקומי',drop(r.voltage?.percent))}
+      ${line('מפל מצטבר',drop(r.accumulated))}
+      ${line('חתך מוצע',fmt(r.candidate?.size,'mm²'))}
+      ${choice}${missing}
+    </section>
+    <section class="result-summary"><h3>מבטח למעגל</h3>
+      ${line('זרם העבודה Ib',fmt(r.ib,'A'))}
+      ${line('זרם מותר לפי ההתקנה I′z',fmt(r.protection.corrected,'A'))}
+      ${line('זרם נקוב או מכוון',fmt(r.rating,'A'))}
+      <div class="result-line"><span>התאמה לעומס יתר</span>${checkBadge(breakerStatus)}</div>
+      ${protector}
+    </section>
+    ${issue}${rcd}
+    ${circuitDetails('results','פירוט חישובים ובדיקות קצר',`${badge(r.status)}${r.coeff ? line('מקדם תיקון c',fmt(r.coeff.factor)) : ''}
+      ${terms(r).map(([label,value])=>line(label,value)).join('')}
+      ${r.checks.map(([status,label,detail])=>`<div class="result-line"><span>${label}<br><small class="subtle">${detail}</small></span>${checkBadge(status)}</div>`).join('')}`,expanded)}
+  </div>`;
+}
+
+function refreshCircuitResults(c) {
+  const output = document.querySelector('#computed');
+  const expanded = Boolean(output.querySelector('details[open]'));
+  output.innerHTML = resultsView(evaluateProject(project().circuits).get(c.id),expanded);
 }
 
 function parents(p,c) {
@@ -138,23 +165,25 @@ function parents(p,c) {
   return options;
 }
 
-function circuitEdit(p,c,r) {
+function circuitEdit(p,c,r,expanded) {
   const shown = keys=>keys.map(key=>field(key,c)).join('');
   const air = c.method !== '6';
   const tableFactors = c.correctionMode === 'table';
   const gap = buriedGaps[Number(c.group)-5];
   const groups = fields.group[2].filter(([id])=>id==='' || (air ? id<5 : id>=5));
-  const corrections = tableFactors ? shown(['ambient']) + (air ? '' : shown(['ground']) + (c.ground==='direct' ? shown(['soil']) : ''))
-    + field('group',c,groups) + (c.group==='' ? '' : shown(['groupCount'])) + (gap ? field('gap',c,[['','בחרו מרווח'],...gap.map(x=>[x,x])]) : '') : shown(['factor']);
-  return heading(h(circuitName(c)),'ערכים נשמרים מקומית לאחר עריכה',`<div class="actions"><a class="button secondary" href="#circuits">לרשימת המעגלים</a>${btn('copy','שכפול')}${btn('remove','מחיקה','danger')}</div>`) +
+  const tableInputs = tableFactors ? shown(['ambient']) + (air ? '' : shown(['ground']) + (c.ground==='direct' ? shown(['soil']) : ''))
+    + field('group',c,groups) + (c.group==='' ? '' : shown(['groupCount'])) + (gap ? field('gap',c,[['','בחרו מרווח'],...gap.map(x=>[x,x])]) : '') : '';
+  const advanced = (key,title,content)=>circuitDetails(key,title,`<div class="form-grid">${content}</div>`,expanded.has(key));
+  return heading(h(circuitName(c)),'ערכים נשמרים מקומית לאחר עריכה',`<div class="actions"><a class="button secondary" href="#circuits">לרשימת המעגלים</a>${btn('jump-results','לתוצאות החישוב','mobile-result-link primary')}${btn('copy','שכפול')}${btn('remove','מחיקה','danger')}</div>`) +
     `<div class="grid-main">
-    ${panel('נתוני המעגל',`<form id="editor" class="panel-body">
-      ${group('מעגל והזנה',shown(['name','use','phase','input',c.input==='power'?'power':'ib',...(c.input==='power'?['volts']:[]),'pf']))}
-      ${group('כבל והתקנה',shown(['material','insulation','method','section','length','reactance','correctionMode'])+corrections)}
-      ${group('מבטח ומסלול הזנה',shown(['breaker','rating'])+field('parent',c,parents(p,c))+(c.parent?'':shown(['previous'])))}
-      ${group('קצר ונתוני יצרן',shown(['ikMin','tripTime','limiting','energy','ikMax','breaking','notes']))}
+    ${panel('נתוני המעגל',`<form id="editor" class="panel-body" data-circuit="${h(c.id)}">
+      ${group('כבל ומפל מתח',shown(['name','phase',c.input==='power'?'power':'ib','pf','length','section','material','insulation','method']))}
+      ${group('מבטח למעגל',shown(['breaker','rating',...(tableFactors ? [] : ['factor'])]))}
+      ${advanced('feed','מסלול הזנה, מפל קודם והיגב',field('parent',c,parents(p,c))+(c.parent?'':shown(['previous']))+shown(['reactance','input',...(c.input==='power'?['volts']:[]),'use']))}
+      ${advanced('correction','מקדמי תיקון לפי טבלאות',shown(['correctionMode'])+tableInputs)}
+      ${advanced('short','הגנה מקצר ונתוני יצרן',shown(['ikMin','tripTime','limiting','energy','ikMax','breaking','notes']))}
     </form>`)}
-    ${panel('תוצאות ובקרה',`<div id="computed" class="panel-body" aria-live="polite">${resultsView(r)}</div>`,'בדיקה לפי הנתונים שהוזנו','result-panel')}</div>`;
+    ${panel('תוצאות החישוב',`<div id="computed" class="panel-body" aria-live="polite" tabindex="-1">${resultsView(r,expanded.has('results'))}</div>`,'','result-panel')}</div>`;
 }
 
 function currentResults() {
@@ -198,7 +227,11 @@ function render() {
   select.innerHTML = state.projects.map(item=>`<option value="${h(item.id)}" ${p.id===item.id?'selected':''}>${h(item.name)}</option>`).join('');
   nav.innerHTML = Object.entries(pages).map(([key,label])=>`<a class="nav-link" href="#${key}" ${key===page?'aria-current="page"':''}>${icon(key)}<span>${label}</span></a>`).join('');
   const circuit = p.circuits.find(c=>c.id===id);
-  const views = { dashboard:()=>dashboard(p,values), circuits:()=>circuit ? circuitEdit(p,circuit,values.get(id)) : circuitList(p,values),
+  const expanded = new Set();
+  if (circuit && main.querySelector('#editor')?.dataset.circuit === circuit.id) {
+    for (const details of main.querySelectorAll('details[open][data-details]')) expanded.add(details.dataset.details);
+  }
+  const views = { dashboard:()=>dashboard(p,values), circuits:()=>circuit ? circuitEdit(p,circuit,values.get(id),expanded) : circuitList(p,values),
     current:currentView, reference:()=>referenceView(tableId), report:()=>reportView(p,values) };
   main.innerHTML = `<div class="view">${views[page]()}</div>`;
 }
@@ -272,7 +305,7 @@ document.addEventListener('change',event=>{
     const focused = document.activeElement === el;
     render();
     if (focused) document.querySelector(`#editor [name="${el.name}"]`)?.focus({preventScroll:true});
-  } else document.querySelector('#computed').innerHTML = resultsView(evaluateProject(project().circuits).get(c.id));
+  } else refreshCircuitResults(c);
 });
 
 document.addEventListener('input',event=>{
@@ -292,7 +325,7 @@ document.addEventListener('input',event=>{
   saveEdited(c,el.name,el.value);
   if (el.name === 'name') main.querySelector('h1').textContent = circuitName(c);
   if (el.name !== 'name' && el.name !== 'notes') {
-    document.querySelector('#computed').innerHTML = resultsView(evaluateProject(project().circuits).get(c.id));
+    refreshCircuitResults(c);
   }
 });
 document.addEventListener('submit',event=>{
@@ -308,6 +341,12 @@ document.addEventListener('click',event=>{
       p.circuits.push(item); save(); move('circuits/'+item.id); break;
     }
     case 'edit': move('circuits/'+action.dataset.id); break;
+    case 'jump-results': {
+      const output = document.querySelector('#computed');
+      output.closest('section.panel').scrollIntoView({block:'start'});
+      output.focus({preventScroll:true});
+      break;
+    }
     case 'copy': {
       const duplicate = { ...c,id:fresh().id,name:circuitName(c)+' (עותק)' };
       p.circuits.push(duplicate); save(); move('circuits/'+duplicate.id); break;
