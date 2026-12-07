@@ -21,7 +21,7 @@ await Promise.all(publicFiles.map(name=>copyFile(new URL('../'+name,import.meta.
 await writeFile(new URL('auth-config.mjs',shell),'export default '+JSON.stringify({url,publicKey})+';\n');
 const {readFile} = await import('node:fs/promises');
 const worker = await readFile(new URL('../sw.js',import.meta.url),'utf8');
-await writeFile(new URL('sw.js',shell),worker.replace('v2.0.0-access','v2.0.0-access-'+release));
+await writeFile(new URL('sw.js',shell),worker.replace(/^(const version = 'v[\d.]+-access)'/m,"$1-"+release+"'"));
 await build({
   absWorkingDir:new URL('../',import.meta.url).pathname,
   entryPoints:['app.mjs'],
