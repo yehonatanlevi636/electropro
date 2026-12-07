@@ -1,4 +1,4 @@
-const version = 'v1.0.2';
+const version = 'v1.0.3';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
@@ -8,7 +8,8 @@ const files = [
 ];
 const urls = new Set(files.map(path => new URL(path,scope).href));
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([...urls])).then(() => self.skipWaiting()));
+  const freshFiles = [...urls].map(url => new Request(url,{ cache:'reload' }));
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(freshFiles)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys

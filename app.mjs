@@ -137,8 +137,8 @@ function resultsView(r, expanded = false) {
       ${protector}
     </section>
     ${issue}${rcd}
-    ${circuitDetails('results','פירוט חישובים ובדיקות קצר',`${badge(r.status)}${r.coeff ? line('מקדם תיקון c',fmt(r.coeff.factor)) : ''}
-      ${terms(r).map(([label,value])=>line(label,value)).join('')}
+    ${circuitDetails('results',r.shortRequested ? 'פירוט חישובים ובדיקות קצר' : 'פירוט החישובים',`${badge(r.status)}${r.coeff ? line('מקדם תיקון c',fmt(r.coeff.factor)) : ''}
+      ${terms(r,!r.shortRequested).map(([label,value])=>line(label,value)).join('')}
       ${r.checks.map(([status,label,detail])=>`<div class="result-line"><span>${label}<br><small class="subtle">${detail}</small></span>${checkBadge(status)}</div>`).join('')}`,expanded)}
   </div>`;
 }
@@ -179,9 +179,9 @@ function circuitEdit(p,c,r,expanded) {
     ${panel('נתוני המעגל',`<form id="editor" class="panel-body" data-circuit="${h(c.id)}">
       ${group('כבל ומפל מתח',shown(['name','phase',c.input==='power'?'power':'ib','pf','length','section','material','insulation','method']))}
       ${group('מבטח למעגל',shown(['breaker','rating',...(tableFactors ? [] : ['factor'])]))}
-      ${advanced('feed','מסלול הזנה, מפל קודם והיגב',field('parent',c,parents(p,c))+(c.parent?'':shown(['previous']))+shown(['reactance','input',...(c.input==='power'?['volts']:[]),'use']))}
+      ${advanced('feed','מסלול הזנה ונתונים נוספים',field('parent',c,parents(p,c))+(c.parent?'':shown(['previous']))+shown(['reactance','input',...(c.input==='power'?['volts']:[]),'use','notes']))}
       ${advanced('correction','מקדמי תיקון לפי טבלאות',shown(['correctionMode'])+tableInputs)}
-      ${advanced('short','הגנה מקצר ונתוני יצרן',shown(['ikMin','tripTime','limiting','energy','ikMax','breaking','notes']))}
+      ${advanced('short','הגנה מקצר ונתוני יצרן (רשות)',`<p class="wide subtle">ניתן להשאיר את כל השדות ריקים. בדיקות הקצר מוצגות במעגל כשהוזנו נתונים.</p>${shown(['ikMin','tripTime','limiting','energy','ikMax','breaking'])}`)}
     </form>`)}
     ${panel('תוצאות החישוב',`<div id="computed" class="panel-body" aria-live="polite" tabindex="-1">${resultsView(r,expanded.has('results'))}</div>`,'','result-panel')}</div>`;
 }
@@ -207,17 +207,17 @@ function reportView(p,results) {
   const today = new Intl.DateTimeFormat('he-IL',{dateStyle:'long',timeZone:'Asia/Jerusalem'}).format(new Date());
   const rows = p.circuits.map(c=>{
     const r = results.get(c.id);
-    return [h(circuitName(c)),fmt(r.ib,'A'),fmt(r.size,'mm²'),fmt(r.protection.corrected,'A'),drop(r.accumulated),badge(r.status)];
+    return [h(circuitName(c)),fmt(r.ib,'A'),fmt(r.size,'mm²'),fmt(r.protection.corrected,'A'),drop(r.accumulated),badge(r.requiredStatus)];
   });
   return heading(`דוח · ${h(p.name)}`,`${today} · ${p.circuits.length} מעגלים`) +
     `<div class="actions report-actions" style="margin-bottom:17px">${btn('print','הדפסה / שמירה כ־PDF','primary','report')}${btn('csv','ייצוא CSV')}${btn('backup','גיבוי JSON')}${btn('import','ייבוא פרויקט')}${btn('rename','שינוי שם פרויקט')}</div>
-    ${notice('הדוח מסכם בדיקות חישוביות לפי קלט המשתמש. יש לאמת את התאמת ההתקנה, נתוני היצרן ותנאי ההגנה במתקן בפועל.')}
+    ${notice('הדוח מסכם העמסת מוליכים, מפלי מתח והתאמת מבטח לעומס יתר לפי קלט המשתמש. יש לאמת את תנאי ההתקנה בפועל.')}
     ${panel('סיכום מעגלים',table(['מעגל','Ib','חתך','I′z','מפל מצטבר','סטטוס'],rows))}
     ${p.circuits.map(c=>{
       const r = results.get(c.id);
       return panel(h(circuitName(c)),`<div class="panel-body"><div class="form-grid">
        <div>${line('מבטח',`${h(tripNames[c.breaker])} · ${fmt(r.rating,'A')}`)}${terms(r,true).map(([title,value])=>line(title,value)).join('')}</div>
-       <div>${r.checks.map(([ok,title])=>line(title,checkBadge(ok))).join('')}</div>
+       <div>${r.requiredChecks.map(([ok,title])=>line(title,checkBadge(ok))).join('')}</div>
        ${c.notes ? `<p class="wide" style="white-space:pre-wrap">${h(c.notes)}</p>` : ''}</div></div>`);
     }).join('')}`;
 }
@@ -428,7 +428,34 @@ function connectivity() {
   for (const el of document.querySelectorAll('#connection,#mobile-connection')) el.textContent = message;
 }
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+  const worker = navigator.serviceWorker;
+  let registration;
+  let controlled = Boolean(worker.controller);
+  let pendingReload = false;
+  const reloadAfterUpdate = () => {
+    if (!pendingReload || document.hidden || dialog.open ||
+        document.activeElement?.matches('input,select,textarea,[contenteditable]')) return;
+    pendingReload = false;
+    location.reload();
+  };
+  const checkForUpdate = () => {
+    if (navigator.onLine && !document.hidden) registration?.update().catch(()=>{});
+    reloadAfterUpdate();
+  };
+  worker.addEventListener('controllerchange',()=>{
+    if (controlled && worker.controller) pendingReload = true;
+    controlled = Boolean(worker.controller);
+    reloadAfterUpdate();
+  });
+  document.addEventListener('visibilitychange',checkForUpdate);
+  document.addEventListener('focusout',()=>setTimeout(reloadAfterUpdate,0));
+  dialog.addEventListener('close',reloadAfterUpdate);
+  addEventListener('online',checkForUpdate);
+  worker.register('./sw.js',{updateViaCache:'none'}).then(result=>{
+    registration = result;
+    checkForUpdate();
+    return worker.ready;
+  }).then(()=>{
     offlineReady = true;
     connectivity();
   }).catch(()=>{

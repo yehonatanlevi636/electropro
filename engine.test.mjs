@@ -87,6 +87,25 @@ test('קצר: תקרת 5 שניות, I²t בקצר מהיר וכושר הפסק�
   assert.equal(shortCircuit({...base,ikMin:'4000'},6).capacity,null);
 });
 
+test('נתוני קצר ריקים אינם נספרים, וחיווי הדוח מבוסס על בדיקות החובה',()=>{
+  const noShort = evaluate({...base,ikMin:'',tripTime:'',limiting:'',ikMax:'',breaking:''});
+  assert.equal(noShort.shortRequested,false);
+  assert.equal(noShort.pending,0);
+  assert.equal(noShort.status,'pass');
+  assert.deepEqual(noShort.checks,noShort.requiredChecks);
+
+  const partial = evaluate({...base,breaking:''});
+  assert.equal(partial.shortRequested,true);
+  assert.equal(partial.pending,1);
+  assert.equal(partial.status,'pending');
+  assert.equal(partial.requiredStatus,'pass');
+
+  const failed = evaluate({...base,breaking:'2'});
+  assert.equal(failed.short.capacity,false);
+  assert.equal(failed.status,'fail');
+  assert.equal(failed.requiredStatus,'pass');
+});
+
 test('נתיבי הזנה, ענפים, מעגל מזין חסר ומעגליות',()=>{
   const child = {...base,id:'child',parent:'main'};
   const leaf = {...base,id:'leaf',parent:'child'};

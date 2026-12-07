@@ -139,6 +139,12 @@ export function shortCircuit(c, size) {
   return { k, maxTime, timeRaw, kEnergy, thermal, capacity, needsEnergy, relation };
 }
 
+function checkSummary(checks) {
+  const failures = checks.filter(([status]) => status === false).length;
+  const pending = checks.filter(([status]) => status === null).length;
+  return { failures, pending, status: failures ? 'fail' : pending ? 'pending' : 'pass' };
+}
+
 export function evaluate(c, previousOverride) {
   const typedCurrent = number(c.ib);
   const ib = c.input === 'power' ? (loadCurrent(c)?.current ?? null) : nonnegative(typedCurrent) ? typedCurrent : null;
@@ -159,19 +165,20 @@ export function evaluate(c, previousOverride) {
       return test.order && test.trip && test.pvc;
     }) : [];
   const short = shortCircuit(c, size);
-  const checks = [
+  const requiredChecks = [
     [protection.order, 'עומס ומבטח', 'Ib ≤ In ≤ I′z'],
     [protection.trip, 'זרם שימוט', 'I₂ ≤ 1.45 × I′z'],
     [protection.pvc, 'הגבלת מבטח PVC', '1.5 ממ״ר עד 10 A, 2.5 ממ״ר עד 16 A'],
     [voltage ? atMost(voltage.percent, limit) : null, 'מפל מתח מקומי', 'על קטע המעגל הנבחר'],
-    [accumulated === null ? null : atMost(accumulated, limit), 'מפל מתח מצטבר', 'מהדקי הצרכן לנקודת הצריכה'],
+    [accumulated === null ? null : atMost(accumulated, limit), 'מפל מתח מצטבר', 'מהדקי הצרכן לנקודת הצריכה']
+  ];
+  const shortRequested = ['ikMin','tripTime','limiting','energy','ikMax','breaking'].some(key => !blank(c[key]));
+  const checks = shortRequested ? [...requiredChecks,
     [short.thermal, 'עמידות תרמית בקצר', short.needsEnergy ? 'כולל השוואת I²t לפי נתוני יצרן' : 'לפי זרם קצר מזערי וזמן ניתוק'],
     [short.capacity, 'כושר הפסקה', 'כושר ההפסקה גדול מזרם הקצר המרבי']
-  ];
-  const failures = checks.filter(([status]) => status === false).length;
-  const pending = checks.filter(([status]) => status === null).length;
+  ] : requiredChecks;
   return { ib, size, rating, previous, coeff, protection, voltage, accumulated, candidate, breakerOptions,
-    short, checks, failures, pending, status: failures ? 'fail' : pending ? 'pending' : 'pass' };
+    short, shortRequested, checks, requiredChecks, requiredStatus: checkSummary(requiredChecks).status, ...checkSummary(checks) };
 }
 
 export function evaluateProject(circuits) {
