@@ -1,6 +1,8 @@
 import { fields } from './ui.mjs';
 
-const key = 'electropro.projects.v1';
+const originalKey = 'electropro.projects.v1';
+const workspace = globalThis.electroProWorkspace;
+const key = workspace ? originalKey+'.'+workspace.id : originalKey;
 const makeId = () => crypto.randomUUID();
 export const fresh = (name = '') => ({
   id:makeId(), name, use:'power', phase:'1', material:'Cu', insulation:'90', method:'4', section:'',
@@ -55,7 +57,15 @@ export function cleanProject(input) {
 
 export function restore() {
   try {
-    const stored = JSON.parse(localStorage.getItem(key));
+    let raw = localStorage.getItem(key);
+    if (!raw && workspace?.migrateLocal) {
+      const legacy = localStorage.getItem(originalKey);
+      if (legacy) {
+        raw = legacy;
+        localStorage.setItem(key,legacy);
+      }
+    }
+    const stored = JSON.parse(raw);
     if (stored?.version === 1 && Array.isArray(stored.projects) && stored.projects.length > 0) {
       if (stored.projects.every(p => p?.id && typeof p.name === 'string' && Array.isArray(p.circuits))) {
         return { projects:stored.projects, active:stored.projects.find(p=>p.id===stored.active)?.id ?? stored.projects[0].id };

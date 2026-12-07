@@ -1,10 +1,10 @@
-const version = 'v1.0.3';
+const version = 'v2.0.0-access';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
-  './', './index.html', './style.css', './app.mjs', './engine.mjs', './reference.mjs',
-  './projects.mjs', './ui.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
+  './', './index.html', './style.css', './login.css', './login.mjs', './access-client.mjs',
+  './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const urls = new Set(files.map(path => new URL(path,scope).href));
 self.addEventListener('install', event => {

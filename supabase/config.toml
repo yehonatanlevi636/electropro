@@ -1,0 +1,10 @@
+project_id = "electropro"
+
+[auth]
+enabled = true
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[functions.electropro-access]
+# The handler authenticates each caller with GoTrue before authorizing the action.
+verify_jwt = false

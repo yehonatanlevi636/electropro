@@ -1,0 +1,25 @@
+{
+  "name": "electropro",
+  "version": "1.0.0",
+  "description": "אפליקציית תכנון ובקרה למעגלי חשמל במתח נמוך. הממשק בעברית, הנתונים נשמרים בדפדפן, ומנוע החישוב פועל גם ללא חיבור לאחר טעינה ראשונה.",
+  "private": true,
+  "scripts": {
+    "test": "node --test engine.test.mjs access.test.mjs",
+    "build": "node scripts/build-release.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yehonatanlevi636/electropro.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/yehonatanlevi636/electropro/issues"
+  },
+  "homepage": "https://github.com/yehonatanlevi636/electropro#readme",
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
