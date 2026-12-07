@@ -1,10 +1,10 @@
-const version = 'v1.0.4';
+const version = 'v2.0.0-access-213';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
-  './', './index.html', './style.css', './app.mjs', './engine.mjs', './reference.mjs',
-  './projects.mjs', './ui.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
+  './', './index.html', './style.css', './login.css', './login.mjs', './access-client.mjs',
+  './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const urls = new Set(files.map(path => new URL(path,scope).href));
 self.addEventListener('install', event => {
@@ -19,7 +19,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (!url.href.startsWith(scope) || url.pathname.startsWith(new URL('./access-preview/',scope).pathname)) return;
+  if (!url.href.startsWith(scope)) return;
   if (event.request.mode === 'navigate') {
     event.respondWith(caches.open(cacheName).then(async cache =>
       await cache.match(new URL('./index.html',scope).href) || await fetch(event.request)));
