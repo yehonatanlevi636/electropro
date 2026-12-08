@@ -1,4 +1,4 @@
-const version = 'v2.0.3-access-216';
+const version = 'v2.0.3-access-worksheet-20261208';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;

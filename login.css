@@ -20,3 +20,5 @@
 #access-members li { padding:10px 0; border-top:1px solid var(--line,#3b4b61); overflow-wrap:anywhere; }
 #access-issued { margin:12px 0; padding:10px; background:var(--accent-soft,#dff5ef); color:var(--ink,#162838); border-radius:8px; overflow-wrap:anywhere; }
 #access-issued output { display:block; user-select:all; }
+
+.admin-activity { display: block; margin-block-start: 0.2rem; }
