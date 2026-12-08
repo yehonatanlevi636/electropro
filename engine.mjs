@@ -77,7 +77,7 @@ export function voltageDrop(c, size, ib) {
       || !phases.includes(c.phase) || !materials.includes(c.material) || !insulations.includes(c.insulation)) return null;
   const three = c.phase === '3';
   const alu = c.material === 'Al';
-  const rho = (alu ? 0.0285 : 0.0175) * (1 + (alu ? 0.00403 : 0.00393) * (Number(c.insulation) - 20));
+  const rho = alu ? 0.0285 * (1 + 0.00403 * (Number(c.insulation) - 20)) : 1 / 57;
   const scale = (three ? Math.sqrt(3) : 2) * length * ib;
   const active = scale * rho / size * pf;
   const reactive = scale * x / 1000 * Math.sqrt(Math.max(0, 1 - pf * pf));
@@ -87,15 +87,20 @@ export function voltageDrop(c, size, ib) {
 
 function compatibleTrip(kind, rating) {
   if (!Object.hasOwn(tripFactors, kind) || !positive(rating)) return false;
+  if (kind === 'mcb' && rating === 13) return false;
   if (kind === 'fuseSmall') return rating > 10 && rating <= 25;
   return kind !== 'fuseLarge' || rating > 25;
+}
+
+function pvcAllowed(c, size, rating) {
+  return c.insulation !== '70' || !((size === 1.5 && rating > 10) || (size === 2.5 && rating > 16));
 }
 
 function overload(c, size, factor, rating) {
   const iz = ampacity(c, size);
   const corrected = iz === null || factor === null ? null : iz * factor;
   const i2 = rating === null ? null : tripFactors[c.breaker] * rating;
-  const pvc = c.insulation !== '70' || !((size === 1.5 && rating > 10) || (size === 2.5 && rating > 16));
+  const pvc = pvcAllowed(c, size, rating);
   return { iz, corrected, i2, pvc, order: corrected === null || rating === null ? null : rating <= corrected,
     trip: corrected === null || i2 === null ? null : i2 <= 1.45 * corrected };
 }
@@ -118,6 +123,78 @@ export function shortCircuit(c, size) {
   return { k, maxTime, timeRaw, kEnergy, thermal, capacity, needsEnergy, relation };
 }
 
+function parallelLayout(c) {
+  const grouped = number(c.parallelGrouped);
+  const buried = +c.method === 6;
+  if (!Number.isSafeInteger(grouped) || grouped < 2) return { grouped, coeff: null };
+  if (buried && !['direct','duct'].includes(c.parallelGround)) return { grouped, coeff: null };
+  const coeff = correction({ ...c, groupCount: grouped, groundFactor: number(c.parallelFactor),
+    groundType: buried ? c.parallelGround : c.groundType });
+  return { grouped, coeff };
+}
+
+function evaluateParallel(c, ib, commonRating, count, size, layout, baseVoltage) {
+  const validCount = Number.isSafeInteger(count) && count >= 2;
+  const validSize = sections.includes(size);
+  const countFits = validCount && Number.isSafeInteger(layout.grouped) && count <= layout.grouped;
+  const common = c.parallelProtection === 'common';
+  const perCable = c.parallelProtection === 'individual';
+  const kind = common ? c.breaker : c.parallelBreaker;
+  const rating = common ? commonRating : number(c.parallelRating);
+  const deviceKnown = (common || perCable) && ratings.includes(rating) && compatibleTrip(kind, rating);
+  const branchCurrent = validCount && ib !== null ? ib / count : null;
+  const iz = validSize ? ampacity(c, size) : null;
+  const factor = countFits ? layout.coeff?.factor ?? null : null;
+  const correctedEach = iz === null || factor === null ? null : iz * factor;
+  const corrected = correctedEach === null ? null : correctedEach * count;
+  const i2 = deviceKnown ? rating * tripFactors[kind] : null;
+  const cap = common ? corrected : correctedEach;
+  const load = common ? ib : branchCurrent;
+  const settingPerCable = deviceKnown && validCount ? (common ? rating / count : rating) : null;
+  const voltage = validSize ? voltageDrop(c, size, branchCurrent) : null;
+  const change = voltage && baseVoltage?.volts > 0 ? (voltage.volts / baseVoltage.volts - 1) * 100 : null;
+  const totalSection = validCount && validSize ? count * size : null;
+  let status = null;
+  let reason = '';
+  if (!(validCount && validSize)) reason = 'בחרו מספר שלם של כבלים (2 ומעלה) וחתך לכל כבל.';
+  else if (ib === null || !methods[number(c.method) - 1]) reason = 'השלימו את נתוני המעגל ושיטת ההתקנה.';
+  else if (iz === null) { status = false; reason = 'החתך אינו זמין בטבלת ההעמסה של שיטת ההתקנה.'; }
+  else if (!countFits) reason = 'השלימו את מספר הכבלים החולקים את אותו הסידור התרמי. עליו לכלול את כל הכבלים בחלופה.';
+  else if (factor === null) reason = layout.coeff?.error || 'השלימו את סוג התוואי ואת מקדם הקיבוץ המאומת.';
+  else if (!deviceKnown) reason = 'בחרו תצורת הגנה והשלימו סוג וזרם נקוב של המבטח הדרוש.';
+  else if (c.parallelVerified !== 'yes') reason = 'אמתו אחידות התקנה וחיבורים וחלוקת זרם שווה.';
+  else if (voltage === null) reason = 'השלימו אורך קו ומקדם הספק.';
+  else {
+    const overloadOK = atMost(load, rating) && atMost(rating, cap) && atMost(i2, 1.45 * cap)
+      && atMost(branchCurrent, correctedEach) && pvcAllowed(c, size, settingPerCable);
+    status = overloadOK && atMost(voltage.percent, limit);
+    if (!status) reason = overloadOK ? 'מפל המתח המקומי בחלופה עולה על 3%.' :
+      'כושר ההעמסה המתוקן או זרם השימוט אינם מתאימים לתצורת המבטח שנבחרה.';
+  }
+  return { count, size, ib, branchCurrent, iz, correctedEach, corrected, kind, rating, i2, voltage,
+    change, totalSection, status, reason, coeff: countFits ? layout.coeff : null, perCable };
+}
+
+export function parallelSuggestions(result) {
+  const c = result.inputs, { ib, single, parallelLayout: layout } = result;
+  if (c.parallelVerified !== 'yes' || !layout.coeff?.factor || ib === null) return [];
+  const choices = [];
+  const probe = (count, size) => evaluateParallel(c, ib, single.rating, count, size, layout, single.voltage);
+  for (const size of sections) {
+    let low = 2, high = layout.grouped;
+    if (!probe(high, size).status) continue;
+    // With the installation and its group factor fixed, feasibility improves as current is shared.
+    while (low < high) {
+      const middle = low + Math.floor((high - low) / 2);
+      if (probe(middle, size).status) high = middle;
+      else low = middle + 1;
+    }
+    choices.push(probe(low, size));
+    if (low < layout.grouped) choices.push(probe(low + 1, size));
+  }
+  return choices.sort((a,b) => a.totalSection - b.totalSection || a.count - b.count || a.size - b.size);
+}
+
 export function evaluate(c) {
   const buried = +c.method === 6;
   const inputs = {
@@ -129,7 +206,7 @@ export function evaluate(c) {
   };
   const load = loadCurrent({ ...inputs, volts: undefined });
   const ib = load?.current ?? null;
-  const breakerOptions = ib === null ? [] : ratings.filter(rated => rated > ib && compatibleTrip(inputs.breaker, rated));
+  const breakerOptions = ib === null ? [] : ratings.filter(rated => atMost(ib, rated) && compatibleTrip(inputs.breaker, rated));
   const rating = breakerOptions.includes(number(c.rating)) ? number(c.rating) : breakerOptions[0] ?? null;
   const coeff = correction(inputs);
   const factor = coeff?.factor ?? null;
@@ -137,9 +214,19 @@ export function evaluate(c) {
     const test = overload(inputs, size, factor, rating);
     return test.order && test.trip && test.pvc;
   });
-  const size = sectionOptions.includes(number(c.section)) ? number(c.section) : sectionOptions[0] ?? null;
-  const protection = overload(inputs, size, factor, rating);
-  const voltage = voltageDrop(inputs, size, ib);
+  const voltageReady = voltageDrop(inputs, sections[0], ib) !== null;
+  const validSingle = voltageReady ? sectionOptions.filter(size => atMost(voltageDrop(inputs, size, ib).percent, limit)) : [];
+  const recommendedSection = validSingle[0] ?? sectionOptions[0];
+  const singleSize = sectionOptions.includes(number(c.section)) ? number(c.section) : recommendedSection ?? null;
+  const singleProtection = overload(inputs, singleSize, factor, rating);
+  const singleVoltage = voltageDrop(inputs, singleSize, ib);
+  const single = { size: singleSize, rating, voltage: singleVoltage, protection: singleProtection };
+  const layout = parallelLayout(inputs);
+  const parallel = evaluateParallel(inputs, ib, rating, number(c.parallelCount), number(c.parallelSection), layout, singleVoltage);
+  const parallelSelected = c.solution === 'parallel';
+  const size = parallelSelected ? parallel.size : singleSize;
+  const protection = parallelSelected ? parallel : singleProtection;
+  const voltage = parallelSelected ? parallel.voltage : singleVoltage;
   const table = methods[number(c.method) - 1]?.[c.insulation === '90' ? 4 : 3] ?? null;
   let loadReason = '';
   let loadStatus = null;
@@ -149,28 +236,35 @@ export function evaluate(c) {
     loadReason = 'בחרו סוג מבטח מתוך הרשימה.';
   } else if (rating === null) {
     loadStatus = false;
-    loadReason = 'אין ברשימה מבטח מהסוג שנבחר עם זרם נקוב גדול מזרם העבודה.';
+    loadReason = 'אין ברשימה מבטח מהסוג שנבחר עם זרם נקוב לפחות כזרם העבודה.';
   } else if (factor === null) {
     loadReason = coeff?.error || 'חסר מקדם תיקון.';
-  } else if (size === null) {
+  } else if (singleSize === null) {
     loadStatus = false;
     loadReason = 'אין חתך שעומד בזרם המבטח, בזרם השימוט ובמגבלות הבידוד.';
   } else {
     loadStatus = true;
   }
-  const dropStatus = voltage ? voltage.percent <= limit : null;
+  const parallelRequired = voltageReady && Boolean(table) && factor !== null && Object.hasOwn(tripFactors, inputs.breaker) && validSingle.length === 0;
+  const dropStatus = voltage ? atMost(voltage.percent, limit) : null;
   const dropReason = dropStatus === null ? 'נדרשים אורך קו תקין במטרים, זרם עבודה וחתך מתאים.' :
     dropStatus === false ? 'מפל המתח במקטע עולה על 3%. אפשר לבדוק חתך גדול יותר.' : '';
-  const requiredChecks = [[loadStatus, 'העמסה בלבד', loadReason], [dropStatus, 'מפל מתח מקומי בלבד', dropReason]];
-  const short = shortCircuit(c, size);
+  const requiredChecks = [[parallelSelected ? parallel.status : loadStatus,
+    parallelSelected ? 'העמסה והגנה מעומס במקביל' : 'העמסה בלבד', parallelSelected ? parallel.reason : loadReason],
+    [dropStatus, 'מפל מתח מקומי בלבד', dropReason]];
+  const short = shortCircuit(c, parallelSelected ? null : size);
   const shortRequested = ['ikMin','tripTime','limiting','energy','ikMax','breaking'].some(key => !blank(c[key]));
-  const checks = shortRequested ? [...requiredChecks,
+  const checks = shortRequested && parallelSelected ? [...requiredChecks,
+    [null, 'הגנת קצר בכבלים במקביל', 'נדרש אימות פרטני של זרמי התקלה, מיקום המבטחים וזמני הניתוק.']
+  ] : shortRequested ? [...requiredChecks,
     [short.thermal, 'עמידות תרמית בקצר', 'לפי נתוני הקצר והיצרן שהוזנו'],
     [short.capacity, 'כושר הפסקה', 'כושר ההפסקה גדול מזרם הקצר המרבי']
   ] : requiredChecks;
   const failures = checks.filter(([ok]) => ok === false).length;
   const pending = checks.filter(([ok]) => ok === null).length;
-  return { ib, size, rating, inputs, coeff, protection, voltage, table, breakerOptions, sectionOptions,
+  return { ib, size, rating: parallelSelected ? parallel.rating : rating, inputs, coeff: parallelSelected ? parallel.coeff : coeff,
+    protection, voltage, table, breakerOptions, sectionOptions, recommendedSection, single, parallel, parallelSelected,
+    parallelRequired, parallelLayout: layout,
     unverifiedSection: ampacityUnverified(c, 185), short, shortRequested, requiredChecks, checks,
     failures, pending, status: failures ? 'fail' : pending ? 'pending' : 'pass' };
 }

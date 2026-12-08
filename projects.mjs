@@ -8,6 +8,8 @@ const makeId = () => crypto.randomUUID();
 export const fresh = (name = '') => ({
   id:makeId(), calcVersion:2, name, use:'power', phase:'', material:'', insulation:'', method:'', section:'',
   power:'', pf:'', length:'', breaker:'mcb', rating:'', ambient:'', soil:'', groundType:'', groupCount:'', groundFactor:'',
+  parallelMode:'', parallelOpen:'', parallelCount:'', parallelSection:'', parallelGrouped:'', parallelFactor:'',
+  parallelVerified:'', parallelProtection:'', parallelBreaker:'', parallelRating:'', parallelGround:'', solution:'',
   ikMin:'', tripTime:'', limiting:'', energy:'', ikMax:'', breaking:'', notes:''
 });
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ampacity, evaluate, evaluateProject, loadCurrent, shortCircuit, voltageDrop } from './engine.mjs';
+import { ampacity, evaluate, evaluateProject, loadCurrent, shortCircuit, voltageDrop, parallelSuggestions } from './engine.mjs';
 import { ampacityRows } from './reference.mjs';
 import { cleanProject, csvCell } from './projects.mjs';
 
@@ -58,13 +58,13 @@ test('ברירות מחדל לקרקע, קיבוץ מאומת ותחולת טב�
   }
 });
 
-test('מבטח חייב להיות גדול ממש מזרם העבודה ומותר לסוג המבוקש',()=>{
+test('מבטח נבחר לפי זרם העבודה והטווח של סוג המבטח',()=>{
   const equal = {...base,power:3.68,pf:1,rating:16};
   const r = evaluate(equal);
   assert.equal(r.ib,16);
-  assert.equal(r.rating,20);
-  assert.equal(r.breakerOptions.includes(16),false);
-  assert.deepEqual(evaluate({...equal,breaker:'fuseSmall',rating:32}).breakerOptions,[20,25]);
+  assert.equal(r.rating,16);
+  assert.equal(r.breakerOptions.includes(16),true);
+  assert.deepEqual(evaluate({...equal,breaker:'fuseSmall',rating:32}).breakerOptions,[16,20,25]);
   assert.equal(evaluate({...equal,breaker:'fuseLarge',rating:25}).rating,32);
   assert.equal(evaluate({...equal,breaker:'invalid'}).rating,null);
   assert.equal(evaluate({...base,power:1000}).requiredChecks[0][0],false);
@@ -83,11 +83,13 @@ test('חתכים לפי העמסה, בדיקת שימוט ומגבלות PVC',()
 test('מפל מקומי נבדק עצמאית ונשאר פתוח כשאורך הקו חסר',()=>{
   const r = evaluate(base);
   const long = evaluate({...base,length:100000,parent:'anything',previous:100});
-  assert.equal(long.size,r.size);
+  assert.equal(long.size,long.sectionOptions[0]);
+  assert.equal(long.parallelRequired,true);
   assert.deepEqual(long.sectionOptions,r.sectionOptions);
   assert.equal(long.requiredChecks[0][0],true);
   assert.equal(long.requiredChecks[1][0],false);
   assert.equal(evaluate({...base,length:''}).requiredChecks[1][0],null);
+  assert.equal(evaluate({...base,length:''}).parallelRequired,false);
   assert.equal(evaluate({...base,phase:''}).requiredChecks[0][0],null);
   assert.equal(voltageDrop({...base,length:0},6,14).percent,0);
   assert.equal(voltageDrop({...base,pf:1},6,14).reactive,0);
@@ -122,4 +124,66 @@ test('גיבוי ישן שומר את שם המעגל, משמר Ib כשהנתו�
   assert.throws(()=>cleanProject({name:'בדיקה',circuits:[legacy,legacy]}));
   assert.equal(csvCell('=1+2'),"\"'=1+2\"");
   assert.equal(csvCell('A"B'),'"A""B"');
+});
+
+const copper = {...base,phase:'3',power:'50',pf:'0.92',length:'20',rating:'80',section:'25',
+  parallelCount:'2',parallelSection:'16',parallelGrouped:'2',parallelProtection:'common',parallelVerified:'yes'};
+const aluminium = {...copper,material:'Al',method:'6',power:'260',pf:'1',breaker:'fuseLarge',rating:'400',
+  ambient:'35',parallelSection:'300',parallelGround:'direct',parallelFactor:'0.85'};
+
+test('מפל נחושת וחלופות זהות כולל השוואת חתכים',()=>{
+  const r = evaluate(copper);
+  near(r.ib,78.44433005293828);
+  assert.ok(Math.abs(r.voltage.percent - 0.459896) < 1e-6);
+  near(r.parallel.branchCurrent,r.ib / 2);
+  assert.ok(Math.abs(r.parallel.voltage.percent - 0.353303) < 1e-6);
+  assert.equal(r.parallel.status,true);
+  assert.equal(r.parallelRequired,false);
+  near(r.parallel.correctedEach,77 * 0.8);
+  const sameArea = evaluate({...copper,section:50,parallelSection:25});
+  assert.equal(sameArea.parallel.totalSection,50);
+  assert.ok(sameArea.parallel.voltage.percent < sameArea.single.voltage.percent);
+  assert.notEqual(sameArea.parallel.corrected,sameArea.single.protection.corrected);
+  const singlePhase = evaluate({...copper,phase:'1',power:'10',pf:'1',rating:'50'});
+  near(singlePhase.parallel.voltage.volts, 2*20*(10000/230)/2/57/16);
+  assert.equal(evaluate({...copper,parallelCount:'2.5'}).parallel.voltage,null);
+  assert.equal(evaluate({...copper,parallelCount:''}).parallel.status,null);
+  assert.equal(evaluate({...copper,length:''}).parallel.voltage,null);
+});
+
+test('אלומיניום בקרקע: בחירה עצמאית ותנאי שימוט',()=>{
+  const r = evaluate(aluminium);
+  near(r.ib,375.27767497325675);
+  near(r.coeff.factor,0.96);
+  assert.equal(r.single.rating,400);
+  assert.equal(r.single.voltage,null);
+  assert.equal(r.parallelRequired,true);
+  assert.equal(r.parallel.iz,286);
+  near(r.parallel.corrected,466.752);
+  near(r.parallel.i2,640);
+  assert.equal(r.parallel.status,true);
+  assert.ok(parallelSuggestions(r).some(a=>a.size===300 && a.count===2));
+  const absent = evaluate({...aluminium,parallelFactor:''});
+  assert.equal(absent.parallel.status,null);
+  assert.ok(absent.parallel.voltage);
+  assert.deepEqual(parallelSuggestions(absent),[]);
+  const impossible = evaluate({...aluminium,parallelFactor:'0.75'});
+  assert.equal(impossible.parallel.status,false);
+  assert.deepEqual(parallelSuggestions(impossible),[]);
+});
+
+test('שמירת פתרון, הגנה נפרדת ואימות מחדש אחרי שינוי',()=>{
+  const individual = {...copper,parallelSection:'25',parallelProtection:'individual',parallelBreaker:'mcb',
+    parallelRating:'40', solution:'parallel',parallelOpen:'no'};
+  const saved = cleanProject({name:'בדיקה',circuits:[{...individual,calcVersion:2}]}).circuits[0];
+  const r = evaluate(saved);
+  assert.equal(r.parallelSelected,true);
+  assert.equal(r.parallel.status,true);
+  assert.equal(r.rating,40);
+  near(r.parallel.i2,58);
+  assert.equal(r.size,25);
+  assert.equal(evaluate({...saved,parallelRating:32}).status,'fail');
+  assert.equal(evaluate({...saved,parallelVerified:''}).status,'pending');
+  assert.equal(evaluate({...saved,ikMin:500}).checks.at(-1)[0],null);
+  assert.equal(evaluate({...base,power:2.7,pf:1}).breakerOptions.includes(13),false);
 });

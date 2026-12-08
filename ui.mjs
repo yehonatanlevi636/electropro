@@ -60,6 +60,17 @@ export const fields = {
   energy:['אנרגיית מעבר I²t ‏(A²s)','ערך יצרן עבור הדגם ומצב הקצר הרלוונטיים.','number'],
   ikMax:['זרם קצר מרבי Ik max (kA)','זרם הקצר המרבי הצפוי לעבור דרך המבטח. הזינו בקילו־אמפר.','number'],
   breaking:['כושר הפסקה (kA)','ערך מהיצרן עבור מתח העבודה ותנאי השימוש.','number'],
+  parallelMode:['אופן בחירת חלופה','',[['manual','בחירה ידנית'],['auto','הצעות אוטומטיות']]],
+  parallelCount:['מספר כבלים במקביל','כבלים זהים בחומר, בחתך ובאורך.','number'],
+  parallelSection:['שטח חתך לכל כבל (ממ״ר)','',[]],
+  parallelGrouped:['מספר כבלים בקבוצה התרמית','סה״כ הכבלים או מערכי המוליכים שסידורם מחייב קיבוץ, כולל החלופה והמעגלים הסמוכים.','number'],
+  parallelGround:['סוג תוואי החלופה בקרקע','', [['','בחרו תוואי'],['direct','ל׳ · הטמנה ישירה'],['duct','ל״א · צינור או תעלה']]],
+  parallelFactor:['מקדם קיבוץ מאומת בקרקע','הזינו לפי הטבלה המתאימה לכמות, לתוואי ולמרווחים בפועל.','number'],
+  parallelProtection:['תצורת הגנה מעומס','',[['','בחרו תצורה'],['common','מבטח אחד משותף'],['individual','מבטח זהה לכל כבל']]],
+  parallelBreaker:['סוג מבטח לכל כבל','',[['','בחרו סוג'],...Object.entries(tripNames)]],
+  parallelRating:['זרם נקוב לכל כבל (A)','',[]],
+  parallelVerified:['אימות חלוקת עומס','יש לאמת סידור סימטרי ואחידות אורך, חומר, בידוד, חתך, התקנה וחיבורים.',
+    [['','ממתין לאימות'],['yes','סידור זהה וחלוקת זרם שווה אומתו']]],
   notes:['הערות','תנאי התקנה, דגם מבטח ואסמכתאות לתכנון.','textarea']
 };
 export function field(key, object, options = fields[key][2], required = false) {
@@ -69,7 +80,7 @@ export function field(key, object, options = fields[key][2], required = false) {
   let control;
   if (Array.isArray(options)) control = `<select ${attrs}>${options.map(([id,text])=> `<option value="${h(id)}" ${String(id) === String(value) ? 'selected' : ''}>${h(text)}</option>`).join('')}</select>`;
   else if (options === 'textarea') control = `<textarea maxlength="3000" ${attrs}>${h(value)}</textarea>`;
-  else control = `<input type="${options}" ${options === 'number' ? 'step="any" inputmode="decimal"' : 'maxlength="150"'} value="${h(value)}" ${attrs}>`;
+  else control = `<input type="${options}" ${options === 'number' ? (['parallelCount','parallelGrouped'].includes(key) ? 'step="1" min="2" inputmode="numeric"' : 'step="any" inputmode="decimal"') : 'maxlength="150"'} value="${h(value)}" ${attrs}>`;
   return `<label class="field ${key === 'notes' || key === 'method' ? 'wide' : ''}"><span>${label}</span>${control}${help ? `<small id="help-${key}">${help}</small>` : ''}</label>`;
 }
 export const group = (heading, content) => `<fieldset class="form-section"><legend>${heading}</legend><div class="form-grid">${content}</div></fieldset>`;
@@ -77,8 +88,8 @@ export const group = (heading, content) => `<fieldset class="form-section"><lege
 export const explanations = [
   ['זרם עבודה והספק מדומה', 'I₁φ = 1000 P / (U cos φ) · I₃φ = 1000 P / (√3 U cos φ) · S = P / cos φ','P הוא ההספק הפעיל בקילוואט. S הוא ההספק המדומה בקילו־וולט־אמפר. תלת־פאזי מניח עומס מאוזן.'],
   ['העמסה ומבטחים','I′z = Iz × c · Ib ≤ In ≤ I′z · I₂ ≤ 1.45 × I′z','Iz נלקח מטבלת ההעמסה לפי שטח חתך, שיטת התקנה, בידוד, חומר ומספר פאזות. c הוא מכפלת מקדמי התיקון. המכפלות לחישוב I₂ הן 1.45 למא״ז, 1.30 למפסק מתכוונן, 1.75 לנתיך מעל 10 ועד 25 A, ו־1.60 לנתיך מעל 25 A. נוספות מגבלות המבטח למוליכים בבידוד 70°C.'],
-  ['מפל מתח מקומי','ΔU = F × L × Ib × [(ρ / S) × cos φ + (X / 1000) × sin φ]','F שווה 2 בחד־פאזי ו־√3 בתלת־פאזי מאוזן. ρ מחושב לטמפרטורת הבידוד לפי ρ₂₀×[1+α(T−20)]. היגב ברירת המחדל הוא 0.08 Ω/km. סף 3% מושווה למקטע המקומי. הערכת המתקן דורשת בדיקה מהדקי הצרכן עד נקודת הצריכה.'],
-  ['בחירת מבטח וחתך','Ib < In ≤ I′z · I₂ ≤ 1.45 × I′z','המבטח האוטומטי הוא המבטח הקטן ביותר מהסוג שנבחר שמעל זרם העבודה. החתך האוטומטי הוא הקטן ביותר שעומד בתנאי ההעמסה וזרם השימוט.'],
+  ['מפל מתח מקומי','ΔU = F × L × Ib × [(ρ / S) × cos φ + (X / 1000) × sin φ]','F שווה 2 בחד־פאזי ו־√3 בתלת־פאזי מאוזן. לנחושת ρ=1/57 Ω·mm²/m. לאלומיניום ρ מתוקן לפי טמפרטורת הבידוד. היגב ברירת המחדל הוא 0.08 Ω/km. סף 3% מושווה למקטע המקומי. הערכת המתקן דורשת בדיקה מהדקי הצרכן עד נקודת הצריכה.'],
+  ['בחירת מבטח וחתך','Ib ≤ In ≤ I′z · I₂ ≤ 1.45 × I′z','המבטח האוטומטי מתאים לסוג שנבחר ולזרם העבודה. החתך המומלץ נותן עדיפות לעמידה בהעמסה, בזרם השימוט ובמפל המקומי. בחלופה במקביל, הזרם לכל כבל שווה לזרם העבודה חלקי מספר הכבלים.'],
   ['בדיקות קצר','t = min(5, (kS / Ik min)²) · I²t ≤ (kS)² · Ibreak > Ik max','בידוד 70/90°C נותן k של 115/143 לנחושת ו־76/94 לאלומיניום. בודקים זמן ניתוק עם עקומת יצרן ואנרגיית מעבר במבטח מגביל זרם או אם הזמן קטן מ־0.1 שנייה. הבדיקה הפשוטה לכושר ההפסקה מניחה הגנה עצמאית, ללא גיבוי מדורג.']
 ];
 

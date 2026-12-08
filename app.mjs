@@ -1,5 +1,5 @@
-import { evaluate, evaluateProject, loadCurrent, limit, tripNames } from './engine.mjs';
-import { groupCounts } from './reference.mjs';
+import { evaluate, evaluateProject, loadCurrent, limit, tripNames, sections, ampacity, parallelSuggestions } from './engine.mjs';
+import { groupCounts, ratings } from './reference.mjs';
 import { h, fmt, icon, btn, notice, panel, table, badge, line, checkBadge, fields, field, group, referenceView } from './ui.mjs';
 import { fresh, newProject, cleanProject, restore, persist, download, csvCell } from './projects.mjs';
 
@@ -61,12 +61,65 @@ function resultCheck([ok, label, reason]) {
     ${reason ? `<p class="subtle check-reason">${h(reason)}</p>` : ''}</div>`;
 }
 
+function designSize(r) {
+  return r.parallelSelected ? (r.parallel.status ? `${fmt(r.parallel.count)} × ${fmt(r.parallel.size,'mm²')}` : 'חלופה בהמתנה') : fmt(r.size,'mm²');
+}
+
+function parallelLines(p) {
+  return [['זרם עבודה כולל',p.ib,'A'],['זרם לכל כבל',p.branchCurrent,'A'],['חתך לכל כבל',p.size,'mm²'],
+    ['חתך מצטבר',p.totalSection,'mm²'],['Iz בסיסי לכל כבל',p.iz,'A'],
+    ['מקדם טמפרטורה',p.coeff?.temp],['מקדם קיבוץ',p.coeff?.grouping],['מקדם קרקע',p.coeff?.ground],
+    ['מקדם תיקון משוקלל',p.coeff?.factor],['I′z לכל כבל',p.correctedEach,'A'],['I′z למערך',p.corrected,'A'],
+    [p.perCable ? 'מבטח לכל כבל' : 'מבטח משותף',p.rating,'A'],['זרם שימוט I₂',p.i2,'A'],
+    ['מפל מתח מקומי',p.voltage?.volts,'V'],['מפל מתח מקומי',p.voltage?.percent,'%'],
+    ['שינוי המפל מול הכבל היחיד',p.change,'%']
+  ].filter(([,value])=>Number.isFinite(value)).map(([label,value,unit])=>line(label,fmt(value,unit))).join('');
+}
+
+function parallelView(c, r) {
+  const required = r.parallelRequired && !(r.parallelSelected && r.parallel.status);
+  const open = required || c.parallelOpen === 'yes';
+  const title = `${open ? '−' : '+'} בדיקת חלופת כבלים במקביל`;
+  const toggle = btn('parallel-toggle',title,'secondary','',`aria-expanded="${open}" aria-controls="parallel-fields"${required ? ' disabled' : ''}`);
+  if (!open) return toggle + (r.parallelSelected ? `<p class="subtle">פתרון נבחר · ${designSize(r)}</p>` : '');
+  const p = r.parallel;
+  const mode = c.parallelMode || (required ? 'auto' : 'manual');
+  const entered = Boolean(c.parallelCount || c.parallelSection);
+  const available = sections.filter(size=>ampacity(r.inputs,size) !== null);
+  const optionalSections = available.length ? available : sections;
+  const selectedSection = [[c.parallelSection,`${c.parallelSection} ממ״ר · בדיקה נדרשת`]];
+  const sectionOptions = [['','בחרו חתך'],...optionalSections.map(size=>[size,`${size} ממ״ר`]),
+    ...(c.parallelSection && !optionalSections.includes(Number(c.parallelSection)) ? selectedSection : [])];
+  const buried = c.method === '6';
+  const expandedInputs = required || entered || mode === 'auto';
+  const ratingsForBranch = ratings.filter(value=>c.parallelBreaker !== 'mcb' || value !== 13);
+  const configuration = expandedInputs ? group('נתוני התקנה והגנה',
+    field('parallelGrouped',c) + (buried ? field('parallelGround',c) + field('parallelFactor',c) : '')
+    + field('parallelProtection',c) + (c.parallelProtection === 'individual' ? field('parallelBreaker',c)
+     + field('parallelRating',c,selectionOptions(ratingsForBranch,'בחרו זרם נקוב','A')) : '') + field('parallelVerified',c)) : '';
+  const choices = mode === 'auto' ? parallelSuggestions(r) : [];
+  const protectionEntered = c.parallelProtection === 'common' ? r.single.rating !== null :
+    c.parallelProtection === 'individual' && Boolean(c.parallelBreaker && c.parallelRating);
+  const auto = mode !== 'auto' ? '' : choices.length ? `<h3>חלופות שעומדות בבדיקות המקומיות</h3>${table(
+    ['כמות × חתך','חתך מצטבר','I′z למערך','מפל מקומי','בחירה'],choices.slice(0,10).map(a=>[
+      `${fmt(a.count)} × ${fmt(a.size,'mm²')}`,fmt(a.totalSection,'mm²'),fmt(a.corrected,'A'),drop(a.voltage.percent),
+      btn('parallel-preview','בדיקה','small secondary','',`data-count="${a.count}" data-size="${a.size}" aria-label="בדיקת ${a.count} כבלים של ${a.size} ממ״ר"`)
+    ]))}` : `<p class="subtle">${protectionEntered && r.inputs.parallelVerified === 'yes' && r.parallelLayout.coeff?.factor && r.ib !== null && Number.isFinite(r.parallelLayout.grouped) && String(c.length ?? '').trim() && Number(c.length) >= 0
+      ? 'לא נמצאה חלופה מתאימה לפי הנתונים ומספר הכבלים בסידור שהוזן.' : 'להצעות אוטומטיות, השלימו את נתוני ההתקנה וההגנה.'}</p>`;
+  const comparison = entered ? `<section aria-live="polite">${resultCheck([p.status,'העמסה, הגנה מעומס ומפל מקומי',p.reason])}${parallelLines(p)}</section>` : '';
+  const selectAction = p.status && !r.parallelSelected ? btn('parallel-apply','בחירה כפתרון המעגל','primary') : '';
+  const singleAction = r.parallelSelected && !r.parallelRequired ? btn('parallel-revert','בחירת כבל יחיד') : '';
+  return `${toggle}<div id="parallel-fields" class="parallel-fields">${required ? notice('אין חתך יחיד שעומד בבדיקות המקומיות. יש לבדוק ולבחור חלופה מתאימה כדי להשלים את המעגל.') : ''}
+    ${group('חלופת כבלים',field('parallelMode',{...c,parallelMode:mode}) + field('parallelCount',c) + field('parallelSection',c,sectionOptions))}
+    ${configuration}${auto}${comparison}<div class="actions">${selectAction}${singleAction}</div></div>`;
+}
+
 function circuitTable(circuits, results) {
   if (!circuits.length) return '<p class="empty">אין מעגלים להצגה.</p>';
   return table(['מעגל','זרם עבודה','חתך לבדיקה','מפל מקומי','מצב הבדיקות','פעולה'],
     circuits.map(c=>{
       const r = results.get(c.id);
-      return [`<strong>${h(circuitName(c))}</strong>`,fmt(r.ib,'A'),fmt(r.size,'mm²'),drop(r.voltage?.percent),
+      return [`<strong>${h(circuitName(c))}</strong>`,fmt(r.ib,'A'),designSize(r),drop(r.voltage?.percent),
         badge(r.status),editButton(c)];
     }));
 }
@@ -118,7 +171,7 @@ function circuitDetails(key, title, content, opened = false) {
 
 function resultsView(r) {
   const short = r.short;
-  const shortResults = r.shortRequested ? `<section class="result-summary"><h3>בדיקות קצר לפי נתוני היצרן</h3>
+  const shortResults = r.shortRequested && r.parallelSelected ? `<section class="result-summary"><h3>בדיקות קצר</h3>${r.checks.slice(r.requiredChecks.length).map(resultCheck).join('')}</section>` : r.shortRequested ? `<section class="result-summary"><h3>בדיקות קצר לפי נתוני היצרן</h3>
     ${r.checks.slice(r.requiredChecks.length).map(resultCheck).join('')}
     ${line('זמן קצר מרבי',fmt(short.maxTime,'s'))}
     ${line('אנרגיה תרמית מותרת',fmt(short.kEnergy,'A²s'))}
@@ -130,6 +183,7 @@ function resultsView(r) {
       ${line('זרם עבודה Ib',fmt(r.ib,'A'))}
       ${line('מקדם תיקון משוקלל',fmt(r.coeff?.factor))}
       ${resultCheck(r.requiredChecks[0])}
+      ${r.parallelSelected && r.parallel.status ? line('פתרון כבלים נבחר', designSize(r)) : ''}
       ${r.unverifiedSection ? notice('185 ממ״ר הושמט מרשימת החתכים בעקבות פער בין מקורות עבור צירוף זה.') : ''}
     </section>
     <section class="result-summary"><h3>מפל מתח</h3>
@@ -152,7 +206,7 @@ function automaticField(key, c, options, recommended, unit) {
 
 function circuitChoices(c,r) {
   return automaticField('rating',c,r.breakerOptions,r.breakerOptions[0],'A')
-    + automaticField('section',c,r.sectionOptions,r.sectionOptions[0],'ממ״ר');
+    + automaticField('section',c,r.sectionOptions,r.recommendedSection,'ממ״ר');
 }
 
 function advancedResults(r) {
@@ -171,7 +225,8 @@ function refreshCircuitResults(c) {
   const choices = document.querySelector('#circuit-choices');
   const focusName = document.activeElement?.name;
   choices.innerHTML = circuitChoices(c,r);
-  choices.querySelector(`[name="${focusName}"]`)?.focus({preventScroll:true});
+  document.querySelector('#parallel-editor').innerHTML = parallelView(c,r);
+  if (focusName) Array.from(document.querySelectorAll('#editor [name]')).find(el=>el.name===focusName)?.focus({preventScroll:true});
 }
 
 function circuitEdit(c,r,expanded) {
@@ -190,6 +245,7 @@ function circuitEdit(c,r,expanded) {
       ${group('שדות חובה',shown(['phase','material','insulation','method','power','pf','length'],true))}
       ${group('ברירות מחדל לשינוי',shown(['breaker']) + withDefault('ambient',buried ? 40 : 35,'°C') + groups
          + '<div class="wide form-grid" id="circuit-choices">' + circuitChoices(c,r) + '</div>')}
+      <div class="form-section" id="parallel-editor">${parallelView(c,r)}</div>
       ${advanced('installation','נתונים מתקדמים',`${groundFactors ? '<div class="form-grid">' + groundFactors + '</div>' : ''}
         <div id="advanced-results">${advancedResults(r)}</div>`)}
       ${advanced('notes','שם ופרטי מעגל',`<div class="form-grid">${shown(['name','use','notes'])}</div>`)}
@@ -219,7 +275,7 @@ function reportView(p,results) {
   const today = new Intl.DateTimeFormat('he-IL',{dateStyle:'long',timeZone:'Asia/Jerusalem'}).format(new Date());
   const rows = p.circuits.map(c=>{
     const r = results.get(c.id);
-    return [h(circuitName(c)),fmt(r.ib,'A'),fmt(r.size,'mm²'),fmt(r.protection.corrected,'A'),drop(r.voltage?.percent),...r.requiredChecks.map(([ok]) => checkBadge(ok))];
+    return [h(circuitName(c)),fmt(r.ib,'A'),designSize(r),fmt(r.parallelSelected && !r.parallel.status ? null : r.protection.corrected,'A'),drop(r.parallelSelected && !r.parallel.status ? null : r.voltage?.percent),...r.requiredChecks.map(([ok]) => checkBadge(ok))];
   });
   return heading(`דוח · ${h(p.name)}`,`${today} · ${p.circuits.length} מעגלים`) +
     `<div class="actions report-actions" style="margin-bottom:17px">${btn('print','הדפסה / שמירה כ־PDF','primary','report')}${btn('csv','ייצוא CSV')}${btn('backup','גיבוי JSON')}${btn('import','ייבוא פרויקט')}${btn('rename','שינוי שם פרויקט')}</div>
@@ -227,9 +283,15 @@ function reportView(p,results) {
     ${panel('סיכום מעגלים',table(['מעגל','Ib','חתך','I′z','מפל מקומי','העמסה','מפל מתח'],rows))}
     ${p.circuits.map(c=>{
       const r = results.get(c.id);
+      const shown = r.parallelSelected && r.parallel.status ? '<h3>פתרון נבחר · כבלים במקביל</h3>' + parallelLines(r.parallel) :
+        !r.parallelSelected && c.parallelOpen === 'yes' && r.parallel.status ? '<h3>השוואה · כבלים במקביל</h3>' + parallelLines(r.parallel) : '';
+      const design = r.parallelSelected ? (r.parallel.status ? line('תצורת כבלים',designSize(r)) :
+        notice('חלופת הכבלים שנבחרה ממתינה לאימות.')) :
+        line('מבטח', `${h(tripNames[r.inputs.breaker])} · ${fmt(r.rating,'A')}`) + terms(r).map(([title,value])=>line(title,value)).join('');
       return panel(h(circuitName(c)),`<div class="panel-body"><div class="form-grid">
-       <div>${line('מבטח',`${h(tripNames[r.inputs.breaker])} · ${fmt(r.rating,'A')}`)}${terms(r).map(([title,value])=>line(title,value)).join('')}</div>
+       <div>${design}</div>
        <div>${r.requiredChecks.map(resultCheck).join('')}</div>
+       ${shown ? `<section class="wide">${shown}</section>` : ''}
        ${c.notes ? `<p class="wide" style="white-space:pre-wrap">${h(c.notes)}</p>` : ''}</div></div>`);
     }).join('')}`;
 }
@@ -339,9 +401,7 @@ document.addEventListener('input',event=>{
   const c = project().circuits.find(item=>item.id===route().id);
   saveEdited(c,el.name,el.value);
   if (el.name === 'name') main.querySelector('h1').textContent = circuitName(c);
-  if (el.name !== 'name' && el.name !== 'notes') {
-    refreshCircuitResults(c);
-  }
+  if (el.name !== 'name' && el.name !== 'notes' && !el.name.startsWith('parallel')) refreshCircuitResults(c);
 });
 document.addEventListener('submit',event=>{
   if (['editor','current-form'].includes(event.target.id)) event.preventDefault();
@@ -356,6 +416,26 @@ document.addEventListener('click',event=>{
       p.circuits.push(item); save(); move('circuits/'+item.id); break;
     }
     case 'edit': move('circuits/'+action.dataset.id); break;
+    case 'parallel-toggle':
+      c.parallelOpen = c.parallelOpen === 'yes' ? 'no' : 'yes';
+      save(); render(); document.querySelector('[data-action="parallel-toggle"]')?.focus();
+      break;
+    case 'parallel-preview':
+      c.parallelCount = action.dataset.count;
+      c.parallelSection = action.dataset.size;
+      save(); render(); document.querySelector('[name="parallelSection"]')?.focus();
+      break;
+    case 'parallel-apply':
+      if (evaluate(c).parallel.status) {
+        c.solution = 'parallel';
+        c.parallelOpen = 'yes';
+        save(); render(); document.querySelector('[data-action="parallel-toggle"]')?.focus(); tell('חלופת הכבלים נשמרה כפתרון המעגל');
+      }
+      break;
+    case 'parallel-revert':
+      c.solution = '';
+      save(); render(); tell('החישוב חזר לכבל יחיד');
+      break;
     case 'jump-results': {
       const output = document.querySelector('#computed');
       output.closest('section.panel').scrollIntoView({block:'start'});
