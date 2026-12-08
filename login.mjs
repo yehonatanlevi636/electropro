@@ -1,4 +1,5 @@
 import settings from './auth-config.mjs';
+import { mountQuotes } from './quotation.mjs';
 import { AccessError, createAccess, runtimeStore } from './access-client.mjs';
 
 const element = id => document.getElementById(id);
@@ -47,6 +48,7 @@ async function start(member, offline = false) {
   const url = URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   try { await import(url); } finally { URL.revokeObjectURL(url); }
   currentMember = member;
+  mountQuotes(access);
   running = true;
   workspace.inert = false;
   workspace.hidden = false;
