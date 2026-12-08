@@ -60,3 +60,29 @@
  .eq-print-dialog::backdrop,.eq-print-actions{display:none!important}
  .eq-print-paper{padding:0}
 }
+
+.eq-catalog-list{margin-bottom:10px}
+.eq-catalog-item{margin:0;border:0;border-bottom:1px solid #7995a84a;border-radius:0;padding:0}
+.eq-catalog-item summary{display:flex;align-items:center;gap:10px;min-height:42px;padding:3px 8px;overflow-wrap:anywhere}
+.eq-catalog-item summary::before{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:#00798018;content:'+'}
+.eq-catalog-item[open] summary::before{content:'−'}
+.eq-catalog-item[open] .eq-grid{padding:0 8px 12px;margin-bottom:0}
+.eq-print-paper header{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:18px;border-inline-start:6px solid #007980}
+.eq-print-paper header h1,.eq-print-paper header p{margin:0}
+.eq-print-paper header img{flex:none;max-width:min(25%,130px);object-fit:contain}
+.eq-print-title{margin:16px 0;display:flex;align-items:baseline;gap:8px 14px;flex-wrap:wrap}
+.eq-print-title h2{font-size:34px;margin:0}
+.eq-print-title bdi{color:#007980;font-weight:700}
+.eq-print-title p{flex-basis:100%;margin:0}
+.eq-print-parties{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}
+.eq-print-parties>div{border-inline-start:3px solid #007980;padding:4px 10px;background:#edf6f7}
+.eq-print-parties h3,.eq-print-parties p{margin:2px 0}
+.eq-print-paper th{background:#132c41;color:white}
+.eq-print-paper tbody tr:nth-child(odd){background:#edf6f7;print-color-adjust:exact}
+.eq-print-totals{margin:16px auto 16px 0;width:min(100%,320px);break-inside:avoid}
+.eq-print-totals>div{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;background:#edf6f7;print-color-adjust:exact}
+.eq-print-totals dd{margin:0;font-weight:700}
+.eq-print-totals .eq-print-sum{background:#007980;padding:10px 12px;border-radius:0;font-size:16px}
+.eq-print-conditions section h3{color:#007980;margin-bottom:2px;break-after:avoid}
+.eq-print-conditions section p{margin-top:0}
+.eq-print-paper footer{border-top:1px solid #cbdde1;margin-top:16px;padding-top:8px;font-size:11px}

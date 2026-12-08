@@ -14,6 +14,8 @@ export function totals(q,p){
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem'}).format(new Date());
 const fresh=()=>({id:crypto.randomUUID(),number:'',date:today(),customer:'',phone:'',email:'',address:'',project:'',description:'',validity:'30',discount:0,expenses:0,terms:'',warranty:'',notes:'',exclusions:'',status:'טיוטה',rows:[]});
 const blank=()=>({profile:{name:'',person:'',licenseType:'',license:'',phone:'',email:'',address:'',taxId:'',type:'',vat:18,logo:''},quotes:[],catalog:[]});
+const catalogOrder=new Intl.Collator('he',{numeric:true,ignorePunctuation:true});
+const catalogItems=items=>[...items].sort((a,b)=>catalogOrder.compare(a.name?.trim()||'\uffff',b.name?.trim()||'\uffff'));
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function mountQuotes(access){
@@ -80,41 +82,67 @@ export function mountQuotes(access){
  function assignNumber(){
   if(!q.number)q.number='EP-'+today().slice(0,4)+'-'+q.id.replaceAll('-','').slice(0,16).toUpperCase();
  }
- async function saveQuote(){
-  if(busy)return;
-  if(!q.customer.trim()||!q.rows.length||!data.profile.name.trim()||!data.profile.type){message('יש למלא שם עסק, סוג עוסק, שם לקוח ולפחות פריט אחד.');return}
-  if(!valid(q.business||data.profile)){message('יש להשלים תיאור, כמות ומחיר בכל פריט.');return}
+ function hasQuoteContent(){
+  return Boolean(q.number||q.customer.trim()||q.project.trim()||q.description.trim()||
+   q.rows.some(r=>r.name?.trim()||hasPrice(r)));
+ }
+ async function saveQuote(status){
+  if(!hasQuoteContent()){
+   if(status)status.textContent='הוסף שם לקוח, פרטי פרויקט או פריט כדי לשמור הצעה.';
+   return;
+  }
+  if(busy){
+   if(status)status.textContent='שמירה אחרת מתבצעת. אפשר לנסות שוב בעוד רגע.';
+   return;
+  }
+  const source=q, p=source.business||data.profile, complete=valid(p);
   assignNumber();
-  const copy=JSON.parse(JSON.stringify(q));copy.business=JSON.parse(JSON.stringify(q.business||data.profile));
-  const quotes=[...data.quotes];const i=quotes.findIndex(v=>v.id===q.id);if(i<0)quotes.unshift(copy);else quotes[i]=copy;
-  if(await save({...data,quotes})){q=JSON.parse(JSON.stringify(copy));render('quote')}
+  const copy=structuredClone(source);
+  if(complete)copy.business=structuredClone(p);
+  else copy.status='טיוטה';
+  const quotes=[...data.quotes], index=quotes.findIndex(v=>v.id===copy.id);
+  if(status)status.textContent='שומר בהיסטוריה…';
+  if(index<0)quotes.unshift(copy);else quotes[index]=copy;
+  if(await save({...data,quotes})){
+   if(source===q&&copy.business)q.business=copy.business;
+   if(status)status.textContent=complete?'ההצעה נשמרה בהיסטוריה.':'הטיוטה נשמרה בהיסטוריה.';
+  }else if(status)status.textContent='ההצעה עדיין במסך. '+notice.textContent;
  }
  function refreshTotals(){const e=panel.querySelector('.eq-totals');if(!e)return;const t=totals(q,q.business||data.profile);e.textContent='לפני הנחה: '+money(t.subtotal)+' | לפני מע״מ: '+money(t.net)+' | מע״מ: '+money(t.vat)+' | לתשלום: '+money(t.total)+(t.profit===null?' | רווח: טרם הושלמו עלויות':' | רווח פנימי: '+money(t.profit))}
  function customerDocument(){
-  const p=q.business||data.profile;
-  const complete=valid(p);
-  if(complete)assignNumber();
-  const t=totals(q,p);
-  const contact=[p.person,p.licenseType,p.license,p.phone,p.email,p.address,p.taxId,p.type].filter(Boolean).join(' • ');
-  const customer=[q.customer,q.phone,q.email,q.address].filter(Boolean).join(' • ');
-  const title=complete?'הצעת מחיר '+q.number:'טיוטת הצעת מחיר';
-  return {title,company:p.name||'פרטי עסק טרם הושלמו',contact,logo:safeLogo(p),blocks:[
-   ['טיוטה',complete?'':'פרטי ההצעה טרם הושלמו. הסכומים להמחשה בלבד.'],
-   ['פרטי ההצעה','תאריך '+q.date+'  |  תוקף '+q.validity+' ימים'],
-   ['לכבוד',customer||'פרטי הלקוח טרם הושלמו'],['פרויקט',[q.project,q.description].filter(Boolean).join('\n')],
-   ...q.rows.map((r,i)=>[(i+1)+'. '+(r.name||'פריט ללא תיאור'),hasPrice(r)?r.qty+' '+r.unit+' × '+money(number(r.price))+'  |  '+money(round(number(r.qty)*number(r.price))):'מחיר טרם הוזן']),
-   ['סיכום לתשלום',[
-    'לפני הנחה '+money(t.subtotal),'הנחה '+money(round(t.subtotal-t.net)),
-    'לפני מע״מ '+money(t.net),p.type==='עוסק פטור'?'מע״מ לא נגבה':'מע״מ '+money(t.vat),
-    'סה״כ לתשלום '+money(t.total)
-   ].join('\n')],['תנאי תשלום',q.terms],['אחריות',q.warranty],['הערות',q.notes],['החרגות',q.exclusions]
-  ]};
+  const p=q.business||data.profile, complete=valid(p);
+  if(hasQuoteContent())assignNumber();
+  const t=totals(q,p), discount=Math.min(100,number(q.discount));
+  const date=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('.'):value;
+  return {
+   title:'הצעת מחיר', reference:q.number, draft:!complete,
+   company:p.name||'פרטי עסק טרם הושלמו', logo:safeLogo(p),
+   contact:[p.person,p.licenseType,p.license&&'רישיון '+p.license,p.taxId&&'מספר עוסק '+p.taxId,p.type,p.phone,p.email,p.address].filter(Boolean).join('  ·  '),
+   dates:'תאריך '+date(q.date)+'  ·  תוקף '+q.validity+' ימים',
+   recipient:[q.customer,q.phone,q.email,q.address].filter(Boolean).join('\n')||'פרטי הלקוח טרם הושלמו',
+   project:[q.project,q.description].filter(Boolean).join('\n'),
+   rows:q.rows.map((r,i)=>[String(i+1),r.name||'פריט ללא תיאור',r.unit,String(r.qty??''),
+    hasPrice(r)?money(number(r.price)):'—',hasPrice(r)?money(round(number(r.qty)*number(r.price))):'—']),
+   amounts:[
+    ...(discount>0?[['לפני הנחה',money(t.subtotal)],['הנחה ('+discount+'%)',money(round(t.subtotal-t.net))]]:[]),
+    ...(p.type&&p.type!=='עוסק פטור'?[['לפני מע״מ',money(t.net)],['מע״מ',money(t.vat)]]:[]),
+    ...(p.type==='עוסק פטור'?[['מע״מ','אינו נגבה']]:[])
+   ],
+   total:money(t.total),
+   conditions:[['תנאי תשלום',q.terms],['אחריות',q.warranty],['הערות',q.notes],['החרגות',q.exclusions]]
+    .filter(([,value])=>value?.trim())
+  };
  }
+ const draftNotice='טיוטה · פרטי ההצעה טרם הושלמו';
+ let activeSaveStatus;
  const previewDialog=make('dialog',null,'eq-print-dialog');
  previewDialog.dir='rtl';previewDialog.setAttribute('aria-label','תצוגה מקדימה של הצעת מחיר');
  const previewPaper=make('article',null,'eq-print-paper');
  const previewActions=make('div',null,'eq-print-actions');
- previewActions.append(button('הדפסה / שמירה כ־PDF',()=>window.print(),'button primary'),
+ previewActions.append(button('הדפסה / שמירה כ־PDF',()=>{
+  if(hasQuoteContent())void saveQuote(activeSaveStatus);
+  window.print();
+ },'button primary'),
   button('סגירה',()=>previewDialog.close()));
  previewDialog.append(previewActions,previewPaper);
  previewDialog.addEventListener('close',()=>document.body.classList.remove('eq-print-open'));
@@ -122,35 +150,29 @@ export function mountQuotes(access){
 
  function preview(){
   const model=customerDocument();
-  const p=q.business||data.profile, t=totals(q,p);
-  const rows=q.rows.map((r,i)=>{
-   const price=hasPrice(r)?money(number(r.price)):'—';
-   const total=hasPrice(r)?money(round(number(r.qty)*number(r.price))):'—';
-   return '<tr><td>'+(i+1)+'</td><td>'+escape(r.name||'פריט ללא תיאור')+'</td><td>'+escape(r.unit)+'</td><td>'+
-    escape(r.qty)+'</td><td>'+price+'</td><td>'+total+'</td></tr>';
-  }).join('');
-  const conditions=[['תנאי תשלום',q.terms],['אחריות',q.warranty],['הערות',q.notes],['החרגות',q.exclusions]]
-   .filter(([,value])=>value).map(([title,value])=>'<h3>'+title+'</h3><p>'+escape(value)+'</p>').join('');
-  previewPaper.innerHTML='<header>'+(model.logo?'<img alt="לוגו העסק" src="'+model.logo+'">':'')+
-   '<h1>'+escape(model.company)+'</h1><p>'+escape(model.contact)+'</p></header><h2>'+escape(model.title)+'</h2>'+
-   (!valid(p)?'<p class="eq-draft-note">פרטי ההצעה טרם הושלמו. הסכומים להמחשה בלבד.</p>':'')+
-   '<p>'+escape(model.blocks[1][1])+'</p><p>לכבוד '+escape(model.blocks[2][1])+'</p>'+
-   '<h3>'+escape(q.project)+'</h3><p>'+escape(q.description)+'</p>'+
-   '<table><thead><tr><th>מס׳</th><th>תיאור</th><th>יחידה</th><th>כמות</th><th>מחיר</th><th>סה״כ</th></tr></thead><tbody>'+
+  const rows=model.rows.map(row=>'<tr>'+row.map(value=>'<td>'+escape(value)+'</td>').join('')+'</tr>').join('');
+  const conditions=model.conditions.map(([title,value])=>'<section><h3>'+title+'</h3><p>'+escape(value)+'</p></section>').join('');
+  const amounts=model.amounts.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+escape(value)+'</dd></div>').join('');
+  previewPaper.innerHTML='<header><div><h1>'+escape(model.company)+'</h1><p>'+escape(model.contact)+'</p></div>'+
+   (model.logo?'<img alt="לוגו העסק" src="'+model.logo+'">':'')+'</header>'+
+   '<div class="eq-print-title"><h2>'+model.title+'</h2><bdi>'+escape(model.reference)+'</bdi><p>'+escape(model.dates)+'</p></div>'+
+   (model.draft?'<p class="eq-draft-note">'+draftNotice+'</p>':'')+
+   '<div class="eq-print-parties"><div><h3>לכבוד</h3><p>'+escape(model.recipient)+'</p></div>'+
+   (model.project?'<div><h3>פרויקט</h3><p>'+escape(model.project)+'</p></div>':'')+'</div>'+
+   '<table><thead><tr><th>מס׳</th><th>תיאור העבודה או החומר</th><th>יחידה</th><th>כמות</th><th>מחיר ליחידה</th><th>סה״כ</th></tr></thead><tbody>'+
    (rows||'<tr><td colspan="6">טרם נוספו פריטים</td></tr>')+'</tbody></table>'+
-   '<p>לפני הנחה '+money(t.subtotal)+'<br>הנחה '+money(round(t.subtotal-t.net))+'<br>לפני מע״מ '+money(t.net)+
-   '<br>'+(p.type==='עוסק פטור'?'מע״מ לא נגבה':'מע״מ '+money(t.vat))+'</p>'+
-   '<p class="eq-print-sum">סה״כ לתשלום '+money(t.total)+'</p>'+conditions+
-   '<small>הצעת מחיר בלבד • אינה חשבונית מס או קבלה</small>';
+   '<dl class="eq-print-totals">'+amounts+'<div class="eq-print-sum"><dt>סה״כ לתשלום</dt><dd>'+escape(model.total)+'</dd></div></dl>'+
+   '<div class="eq-print-conditions">'+conditions+'</div><footer>הצעת מחיר בלבד • אינה חשבונית מס או קבלה</footer>';
   previewDialog.showModal();
   document.body.classList.add('eq-print-open');
  }
 
  let prepared;
  let exporting=false;
- async function exportPdf(status,share=false){
+ async function exportPdf(status,saveStatus,share=false){
   if(exporting)return;
   const model=customerDocument(), snapshot=JSON.stringify(model);
+  if(hasQuoteContent())void saveQuote(saveStatus);
   exporting=true;
   status.replaceChildren('מכין PDF…');
   try{
@@ -194,17 +216,42 @@ export function mountQuotes(access){
    field(g,'סוג עוסק',p,'type','text',['','עוסק פטור','עוסק מורשה','חברה']);field(g,'מע״מ באחוזים',p,'vat','number');s.append(button('שמירת פרטי העסק',()=>save(),'button primary'));return;
   }
   if(tab==='catalog'){
-   const s=section('מחירון אישי');
-   data.catalog.forEach((r,i)=>{const g=grid(s);field(g,'תיאור',r,'name');field(g,'יחידה',r,'unit','text',['יחידה','מטר','שעה','יום','קומפלט']);field(g,'מחיר מכירה',r,'price','number');field(g,'עלות פנימית',r,'cost','number');g.append(button('הסרה',()=>{data.catalog.splice(i,1);dirty=true;render(tab)}))});
-   s.append(button('+ פריט',()=>{data.catalog.push({name:'',unit:'יחידה',price:0,cost:''});dirty=true;render(tab)}),button('שמירת מחירון',()=>save(),'button primary'));return;
+   const s=section('מחירון אישי'), list=make('div',null,'eq-catalog-list');
+   const entries=new Map();
+   function reorder(){
+    for(const item of catalogItems(data.catalog))list.append(entries.get(item));
+   }
+   function addItem(item,open=false){
+    const row=extra(list,item.name?.trim()||'פריט ללא תיאור');
+    row.classList.add('eq-catalog-item');row.open=open;entries.set(item,row);
+    const title=row.querySelector('summary'), g=grid(row), name=field(g,'תיאור',item,'name');
+    name.addEventListener('input',()=>{title.textContent=name.value.trim()||'פריט ללא תיאור'});
+    row.addEventListener('toggle',()=>{
+     if(!row.open)reorder();
+    });
+    field(g,'יחידה',item,'unit','text',['יחידה','מטר','שעה','יום','קומפלט']);
+    field(g,'מחיר מכירה',item,'price','number');field(g,'עלות פנימית',item,'cost','number');
+    g.append(button('הסרה',()=>{
+     data.catalog.splice(data.catalog.indexOf(item),1);entries.delete(item);row.remove();dirty=true;
+    }));
+    if(open){name.focus({preventScroll:true});name.scrollIntoView({block:'nearest'})}
+   }
+   s.append(list);
+   catalogItems(data.catalog).forEach(item=>addItem(item));
+   s.append(button('+ פריט',()=>{
+    const item={name:'',unit:'יחידה',price:'',cost:''};
+    data.catalog.push(item);dirty=true;addItem(item,true);
+   }),button('שמירת מחירון',()=>{
+    reorder();void save({...data,catalog:catalogItems(data.catalog)});
+   },'button primary'));return;
   }
   if(tab==='history'){
    const s=section('הצעות שמורות');if(!data.quotes.length)s.append(make('p','אין הצעות שמורות'));
    const search=make('input');search.type='search';search.placeholder='חיפוש לפי שם לקוח';search.setAttribute('aria-label',search.placeholder);s.append(search);
    const results=make('div');s.append(results);
-   function filter(){results.replaceChildren();const found=data.quotes.filter(r=>r.customer.toLowerCase().includes(search.value.trim().toLowerCase()));
+   function filter(){results.replaceChildren();const found=data.quotes.filter(r=>String(r.customer||'').toLowerCase().includes(search.value.trim().toLowerCase()));
    if(!found.length&&search.value)results.append(make('p','לא נמצאו הצעות ללקוח זה'));
-   found.forEach(r=>{const g=grid(results);g.append(make('p',r.number+' | '+r.customer+' | '+r.status+' | '+money(totals(r,r.business||data.profile).total)),button('פתיחה',()=>{q=JSON.parse(JSON.stringify(r));render('quote')}),button('שכפול',()=>{q={...JSON.parse(JSON.stringify(r)),id:crypto.randomUUID(),number:'',date:today(),status:'טיוטה'};delete q.business;dirty=true;render('quote')}))})}search.oninput=filter;filter();return;
+   found.forEach(r=>{const g=grid(results);g.append(make('p',(r.number||'טיוטה')+' | '+(r.customer||r.project||'ללא שם לקוח')+' | '+r.status+' | '+money(totals(r,r.business||data.profile).total)),button('פתיחה',()=>{q=JSON.parse(JSON.stringify(r));render('quote')}),button('שכפול',()=>{q={...JSON.parse(JSON.stringify(r)),id:crypto.randomUUID(),number:'',date:today(),status:'טיוטה'};delete q.business;dirty=true;render('quote')}))})}search.oninput=filter;filter();return;
   }
   const a=section('פרטי הצעה');a.append(button('+ הצעה חדשה',()=>{if(dirty&&!confirm('לפתוח הצעה חדשה? שינויים שלא נשמרו עלולים להימחק.'))return;q=fresh();render('quote')}));
   const g=grid(a);for(const [l,k,ty] of [['שם לקוח','customer'],['טלפון','phone'],['דוא״ל','email'],['כתובת ביצוע','address'],['שם פרויקט','project'],['תאריך','date','date'],['תוקף בימים','validity','number']])field(g,l,q,k,ty);
@@ -231,15 +278,16 @@ export function mountQuotes(access){
   s.append(button('+ פריט',()=>insertRow({name:'',unit:'יחידה',qty:1,price:'',cost:''})));
   if(data.catalog.length){
    const c=make('select');c.append(new Option('בחר מהמחירון',''));
-   data.catalog.forEach((r,i)=>c.append(new Option(r.name,String(i))));
+   catalogItems(data.catalog.filter(r=>r.name?.trim())).forEach(r=>c.append(new Option(r.name,String(data.catalog.indexOf(r)))));
    c.onchange=()=>{if(c.value!==''){const item=data.catalog[Number(c.value)];c.value='';insertRow({...item,qty:1})}};
    s.append(c);
   }
   const f=section('סיכום ותנאים'),fg=grid(f);field(fg,'הנחה באחוזים',q,'discount','number');field(extra(fg,'הוצאות נוספות'),'הוצאות פנימיות ₪',q,'expenses','number');const terms=extra(f,'תנאים והערות');for(const [label,key] of [['תנאי תשלום','terms'],['אחריות','warranty'],['הערות','notes'],['החרגות','exclusions']])field(terms,label,q,key,'textarea');f.append(make('p','', 'eq-totals'));refreshTotals();
   const documentStatus=make('div',null,'eq-document-status');
   documentStatus.setAttribute('role','status');
-  f.append(button('שמירת הצעת מחיר',saveQuote,'button primary'),button('תצוגה מקדימה והדפסה',preview),
-   button('הורדת PDF',()=>exportPdf(documentStatus)),button('שיתוף PDF',()=>exportPdf(documentStatus,true)),documentStatus);
+  const saveStatus=make('p',null,'eq-document-status');saveStatus.setAttribute('role','status');activeSaveStatus=saveStatus;
+  f.append(button('שמירת הצעת מחיר',()=>saveQuote(saveStatus),'button primary'),button('תצוגה מקדימה והדפסה',preview),
+   button('הורדת PDF',()=>exportPdf(documentStatus,saveStatus)),button('שיתוף PDF',()=>exportPdf(documentStatus,saveStatus,true)),saveStatus,documentStatus);
  }
  function close(){panel.hidden=true;main.hidden=false}
  back.onclick=()=>{close();summary.focus()};nav.addEventListener('click',close);brand.addEventListener('click',close);
