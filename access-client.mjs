@@ -26,10 +26,10 @@ export function createAccess({url,publicKey}, {request = fetch, store = localSto
     } catch {}
   };
 
-  async function api(path,{method = 'GET',body,token,json = true} = {}) {
+  async function api(path,{method = 'GET',body,token,json = true,prefer} = {}) {
     const response = await request(url+path,{
       method,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),
-      headers:{apikey:publicKey,...(token ? {Authorization:'Bearer '+token} : {}),...(body ? {'Content-Type':'application/json'} : {})},
+      headers:{apikey:publicKey,...(prefer ? {Prefer:prefer} : {}),...(token ? {Authorization:'Bearer '+token} : {}),...(body ? {'Content-Type':'application/json'} : {})},
       body:body ? JSON.stringify(body) : undefined
     });
     if (!response.ok) {
@@ -101,6 +101,20 @@ export function createAccess({url,publicKey}, {request = fetch, store = localSto
     return release.source;
   }
 
+  async function quotationData(data) {
+    const bearer = await token();
+    if (!current?.id) throw new AccessError(401,'session');
+    const path = '/rest/v1/electropro_quotation_workspace?user_id=eq.'+encodeURIComponent(current.id);
+    if (data === undefined) {
+      const [row] = await api(path+'&select=data,updated_at',{token:bearer});
+      return row || null;
+    }
+    return api('/rest/v1/electropro_quotation_workspace?on_conflict=user_id',{
+      method:'POST',token:bearer,body:{user_id:current.id,data,updated_at:new Date().toISOString()},json:false,
+      prefer:'resolution=merge-duplicates,return=minimal'
+    });
+  }
+
   async function signOut() {
     const bearer = current?.accessToken;
     generation++;
@@ -112,7 +126,7 @@ export function createAccess({url,publicKey}, {request = fetch, store = localSto
     return current?.member?.active && !current.member.needs_password && current.offlineUntil > clock() ? current.member : null;
   }
 
-  return { login,profile,admin,bundle,signOut,offlineMember,session };
+  return { login,profile,admin,bundle,signOut,offlineMember,session,quotationData };
 }
 
 export function runtimeStore(cacheStorage, origin) {
