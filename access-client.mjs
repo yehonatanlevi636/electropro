@@ -101,7 +101,7 @@ export function createAccess({url,publicKey}, {request = fetch, store = localSto
     return release.source;
   }
 
-  async function quotationData(data) {
+  async function quotationData(data, revision) {
     const bearer = await token();
     if (!current?.id) throw new AccessError(401,'session');
     const path = '/rest/v1/electropro_quotation_workspace?user_id=eq.'+encodeURIComponent(current.id);
@@ -109,10 +109,18 @@ export function createAccess({url,publicKey}, {request = fetch, store = localSto
       const [row] = await api(path+'&select=data,updated_at',{token:bearer});
       return row || null;
     }
-    return api('/rest/v1/electropro_quotation_workspace?on_conflict=user_id',{
-      method:'POST',token:bearer,body:{user_id:current.id,data,updated_at:new Date().toISOString()},json:false,
-      prefer:'resolution=merge-duplicates,return=minimal'
-    });
+    const updated_at = new Date(Math.max(Date.now(), (Date.parse(revision)||0)+1)).toISOString();
+    const body = {data,updated_at};
+    const rows = revision
+      ? await api(path+'&updated_at=eq.'+encodeURIComponent(revision)+'&select=updated_at',{
+        method:'PATCH',token:bearer,body,prefer:'return=representation'
+      })
+      : await api('/rest/v1/electropro_quotation_workspace?on_conflict=user_id&select=updated_at',{
+        method:'POST',token:bearer,body:{...body,user_id:current.id},
+        prefer:'resolution=ignore-duplicates,return=representation'
+      });
+    if (!rows.length) throw new AccessError(409,'quotation_conflict');
+    return rows[0];
   }
 
   async function signOut() {
