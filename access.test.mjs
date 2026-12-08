@@ -110,3 +110,19 @@ test('a blocked login never issues an offline membership',async ()=>{
   await assert.rejects(browser.login(profile.email,'password'),/inactive/);
   assert.equal(browser.offlineMember(),null);
 });
+
+test('only the administrator receives last sign-in timestamps for listed accounts',async ()=>{
+  const configured = {url,serviceKey,origin};
+  const signed = '2026-12-08T09:45:00.000Z';
+  const owner = backend(admin);
+  const request = (endpoint,options) => new URL(endpoint).pathname === '/auth/v1/admin/users'
+    ? Response.json({users:[{id:memberId,last_sign_in_at:signed,unrelated:'omit'},{id:adminId},{id:'another-user',last_sign_in_at:signed}]})
+    : owner.request(endpoint,options);
+  const res = await handleAccess(command({action:'list'},'admin'),configured,request);
+  const {members} = await res.json();
+  assert.deepEqual(members,[{...admin,last_sign_in_at:null},{...profile,last_sign_in_at:signed}]);
+  const ordinary = backend(profile);
+  const rejected = await handleAccess(command({action:'list'}),configured,ordinary.request);
+  assert.equal(rejected.status,403);
+  assert.ok(!ordinary.calls.some(x=>x.path.includes('/admin/users')));
+});

@@ -163,6 +163,7 @@ async function loadMembers() {
     return;
   }
   adminStatus.textContent = 'טוען חשבונות…';
+  const signedInAt = new Intl.DateTimeFormat('he-IL',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Jerusalem'});
   try {
     const {members} = await access.admin('list');
     memberList.replaceChildren();
@@ -170,6 +171,14 @@ async function loadMembers() {
       const item = document.createElement('li'), label = document.createElement('span');
       const state = member.role === 'admin' ? 'מנהל' : !member.active ? 'חסום' : member.needs_password ? 'ממתין לכניסה ראשונה' : 'פעיל';
       label.textContent = member.email+' · '+state;
+      if (Object.hasOwn(member,'last_sign_in_at')) {
+        const activity = document.createElement('small');
+        activity.className = 'admin-activity';
+        const date = new Date(member.last_sign_in_at);
+        activity.textContent = member.last_sign_in_at && Number.isFinite(date.getTime()) ?
+          'כניסה אחרונה · '+signedInAt.format(date) : 'טרם נרשמה כניסה';
+        label.append(activity);
+      }
       item.append(label);
       if (member.role === 'member') {
         const button = document.createElement('button');

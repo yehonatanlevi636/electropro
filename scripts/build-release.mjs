@@ -1,5 +1,6 @@
 import { mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 
 const shell = new URL('../dist/public/',import.meta.url);
 const runtime = new URL('../dist/private/',import.meta.url);
@@ -23,9 +24,9 @@ const {readFile} = await import('node:fs/promises');
 const worker = await readFile(new URL('../sw.js',import.meta.url),'utf8');
 await writeFile(new URL('sw.js',shell),worker.replace(/^(const version = 'v[\d.]+-access)'/m,"$1-"+release+"'"));
 await build({
-  absWorkingDir:new URL('../',import.meta.url).pathname,
+  absWorkingDir:fileURLToPath(new URL('../',import.meta.url)),
   entryPoints:['app.mjs'],
-  outfile:new URL('workspace.js',runtime).pathname,
+  outfile:fileURLToPath(new URL('workspace.js',runtime)),
   bundle:true,
   format:'esm',
   target:'es2022',

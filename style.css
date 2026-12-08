@@ -189,3 +189,7 @@ dialog::backdrop { background:#071522a5; }
   .table-scroll { overflow:visible; }
   td,th { padding:5px; font-size:10px; }
 }
+
+.check-reason { margin: 0 0 0.6rem; line-height: 1.5; }
+#advanced-results:not(:first-child) { margin-block-start: 0.9rem; }
+#circuit-choices { margin-block-start: 0.15rem; }

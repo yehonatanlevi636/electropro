@@ -91,7 +91,27 @@ export async function handleAccess(request, config, requestBackend = fetch) {
     if (member.role !== 'admin' || member.needs_password) return respond({error:'admin'},403);
     if (input?.action === 'list') {
       const result = await backend(members+'?select='+fields+'&order=created_at.desc');
-      return result.ok ? respond({members:await result.json()}) : respond({error:'provider'},502);
+      if (!result.ok) return respond({error:'provider'},502);
+      const accounts = await result.json();
+      if (!accounts.length) return respond({members:accounts});
+      // The admin check above protects sign-in data. Send only the timestamp for listed ElectroPro accounts.
+      const lastSignIn = new Map();
+      const ids = new Set(accounts.map(({id})=>id));
+      try {
+        for (let page = 1; ids.size > lastSignIn.size; page += 1) {
+          const authUsers = await backend('/auth/v1/admin/users?per_page=1000&page='+page);
+          if (!authUsers.ok) break;
+          const {users} = await authUsers.json();
+          for (const user of users) {
+            if (ids.has(user.id)) lastSignIn.set(user.id,user.last_sign_in_at ?? null);
+          }
+          if (users.length < 1000) break;
+        }
+      } catch {
+        // User management stays available if the Auth activity lookup fails.
+      }
+      return respond({members:accounts.map(account => lastSignIn.has(account.id) ?
+        {...account,last_sign_in_at:lastSignIn.get(account.id)} : account)});
     }
     if (input?.action === 'create') {
       const address = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';

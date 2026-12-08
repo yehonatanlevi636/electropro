@@ -1,28 +1,47 @@
-import { fields } from './ui.mjs';
+import { number } from './engine.mjs';
+import { buriedGaps, buriedGrouping } from './reference.mjs';
 
 const originalKey = 'electropro.projects.v1';
 const workspace = globalThis.electroProWorkspace;
 const key = workspace ? originalKey+'.'+workspace.id : originalKey;
 const makeId = () => crypto.randomUUID();
 export const fresh = (name = '') => ({
-  id:makeId(), name, use:'power', phase:'1', material:'Cu', insulation:'90', method:'4', section:'',
-  input:'current', ib:'', power:'', volts:'', pf:'', length:'', reactance:'', breaker:'mcb', rating:'',
-  correctionMode:'manual', factor:'', ambient:'', ground:'', soil:'', group:'', groupCount:'', gap:'',
-  parent:'', previous:'', ikMin:'', tripTime:'', limiting:'', energy:'', ikMax:'', breaking:'', notes:''
+  id:makeId(), calcVersion:2, name, use:'power', phase:'', material:'', insulation:'', method:'', section:'',
+  power:'', pf:'', length:'', breaker:'mcb', rating:'', ambient:'', soil:'', groundType:'', groupCount:'', groundFactor:'',
+  ikMin:'', tripTime:'', limiting:'', energy:'', ikMax:'', breaking:'', notes:''
 });
+
+function upgradeCircuit(c) {
+  if (c.calcVersion === 2) return c;
+  const inputs = { ...fresh(c.name), ...c, calcVersion:2 };
+  if (c.input === 'current') {
+    const ib = number(c.ib), pf = number(c.pf);
+    const volts = c.phase === '3' ? 400 * Math.sqrt(3) : 230;
+    inputs.power = ib > 0 && pf > 0 && pf <= 1 && ['1','3'].includes(c.phase) ? String(ib * volts * pf / 1000) : '';
+  }
+  if (['direct','duct'].includes(c.ground)) inputs.groundType = c.ground;
+  const groundGroup = number(c.group);
+  const compatibleGround = groundGroup === 5 ? c.ground === 'direct' : c.ground === 'duct';
+  if (c.method === '6' && compatibleGround && groundGroup >= 5 && groundGroup <= 7) {
+    const gap = buriedGaps[groundGroup - 5].indexOf(c.gap);
+    const factor = buriedGrouping[groundGroup - 5].find(([count]) => count === number(c.groupCount))?.[gap + 1];
+    if (gap >= 0 && factor > 0) inputs.groundFactor = String(factor);
+  }
+  return inputs;
+}
 
 function demo() {
   const a = {
-    ...fresh('הזנה ללוח משנה'), phase:'3', section:'25', ib:'54', pf:'0.92', length:'39', rating:'63',
-    factor:'0.96', previous:'0', ikMin:'1600', ikMax:'5.7', breaking:'10', limiting:'no', tripTime:'0.15'
+    ...fresh('הזנה ללוח משנה'), phase:'3', material:'Cu', insulation:'90', method:'4', section:'25',
+    power:'34.4', pf:'0.92', length:'39', rating:'63'
   };
   const b = {
-    ...fresh('תאורת מחסן'), use:'light', insulation:'70', section:'1.5', ib:'8', pf:'0.94',
-    length:'32', rating:'10', factor:'1', parent:a.id
+    ...fresh('תאורת מחסן'), use:'light', phase:'1', material:'Cu', insulation:'70', method:'4',
+    power:'1.7', pf:'0.94', length:'32', rating:'10', section:'1.5'
   };
   const c = {
-    ...fresh('משאבת סחרור'), section:'2.5', ib:'17', pf:'0.86', length:'67', rating:'20',
-    factor:'0.91', parent:a.id
+    ...fresh('משאבת סחרור'), phase:'1', material:'Cu', insulation:'90', method:'7',
+    power:'3.3', pf:'0.86', length:'67', rating:'20', section:'2.5'
   };
   return { id:makeId(), name:'פרויקט לדוגמה', circuits:[a,b,c] };
 }
@@ -39,9 +58,11 @@ export function cleanProject(input) {
     if (!c || typeof c.id !== 'string' || !c.id || ids.has(c.id)) throw new Error('זיהוי מעגל חסר או כפול');
     ids.set(c.id, makeId());
   }
+  const oldFields = ['input','ib','volts','reactance','correctionMode','factor','ground','group','gap','previous'];
   const circuits = input.circuits.map(c => {
     const safe = { ...fresh(), id:ids.get(c.id) };
-    for (const field of Object.keys(fields)) {
+    safe.calcVersion = c.calcVersion;
+    for (const field of [...Object.keys(safe).filter(key => key !== 'id' && key !== 'calcVersion'), ...oldFields]) {
       const value = c[field];
       if (field !== 'parent' && (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)))) {
         safe[field] = String(value).slice(0,field === 'notes' ? 3000 : 150);
@@ -50,7 +71,7 @@ export function cleanProject(input) {
     if (c.parent) {
       safe.parent = ids.get(c.parent) ?? 'missing-feeder';
     }
-    return safe;
+    return upgradeCircuit(safe);
   });
   return { id:makeId(), name:input.name.trim().slice(0,150), circuits };
 }
@@ -68,7 +89,7 @@ export function restore() {
     const stored = JSON.parse(raw);
     if (stored?.version === 1 && Array.isArray(stored.projects) && stored.projects.length > 0) {
       if (stored.projects.every(p => p?.id && typeof p.name === 'string' && Array.isArray(p.circuits))) {
-        return { projects:stored.projects, active:stored.projects.find(p=>p.id===stored.active)?.id ?? stored.projects[0].id };
+        return { projects:stored.projects.map(p => ({ ...p, circuits:p.circuits.map(upgradeCircuit) })), active:stored.projects.find(p=>p.id===stored.active)?.id ?? stored.projects[0].id };
       }
     }
   } catch {
