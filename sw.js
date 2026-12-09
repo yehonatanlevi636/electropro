@@ -1,9 +1,9 @@
-const version = 'v2.3.7-dashboard-20261209';
+const version = 'v2.3.8-dashboard-20261209';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
-  './', './index.html', './style.css', './login.css?v=217', './login.mjs?v=237', './access-client.mjs',
+  './', './index.html', './style.css', './login.css?v=217', './login.mjs?v=238', './access-client.mjs',
   './quotation.mjs', './quotation-pdf.mjs', './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const urls = new Set(files.map(path => new URL(path,scope).href));
