@@ -304,23 +304,16 @@ function mountIpReference() {
     const panel = el('section',null,'panel'); panel.id='ep-ip-reference';
     panel.style.marginBlockEnd = '17px';
     const details=el('details'); details.open=expanded; details.style.cssText='border:0;padding:16px';
-    const summary=el('summary','דרגות הגנה IP – תקנות החשמל'); summary.style.fontSize='18px';
+    const summary=el('summary','טבלת דרגות הגנה IP'); summary.style.fontSize='18px';
     details.append(summary);
     details.addEventListener('toggle',()=>{ expanded=details.open; });
-    details.append(el('p','סיכום טבלת IPXXX לפי ת״י 981 שבתוספת לתקנות החשמל (מעגלים סופיים), קובץ התקנות 5474, 5.10.1992, עמ׳ 6.','subtle'));
-    details.append(el('p','הספרה הראשונה מציינת מוצקים ומגע; השנייה מים; השלישית פגיעות מכניות לפי הסימון הישן. X מציין דרגה שלא צוינה. בסימון IEC 60529 המודרני יש שתי ספרות אופייניות; פגיעות מכניות מסומנות בנפרד לפי IEC 62262 (IK).','subtle'));
-    for (const [title, headers, rows] of groups) {
-      const sub=el('details'); sub.append(el('summary',title),makeTable(headers,rows)); details.append(sub);
-    }
-    const example=el('details'); example.append(el('summary','דוגמאות לקריאת סימון'));
-    example.append(makeTable(['סימון','פירוש'],[['IP44','מוצקים מעל 1 מ״מ והתזת מים'],['IP55','הגנה מאבק מזיק ומסילוני מים'],['IP65','אטימות לאבק וסילוני מים'],['IP559 (ישן)','הגנה מאבק ומסילון מים; הולם 5 ק״ג מגובה 40 ס״מ']]));
-    example.append(el('p','הדירוג אינו אישור התאמה לכל תנאי התקנה. טבילה אינה בהכרח מעידה על עמידות בסילוני מים.','subtle')); details.append(example);
-    const sources=el('p');
-    for (const [label,url] of [['הטבלה המקורית בקובץ התקנות','https://olaw.org.il/takanot/takanot-5474.pdf#page=6'],['IEC 60529','https://webstore.iec.ch/en/publication/2452'],['IEC 62262 (IK)','https://webstore.iec.ch/en/publication/71109']]) {
-      if(sources.childNodes.length) sources.append(document.createTextNode(' · '));
-      const a=el('a',label); a.href=url; a.target='_blank'; a.rel='noopener noreferrer'; sources.append(a);
-    }
-    details.append(sources); panel.append(details); heading.after(panel);
+    const solids=new Map(groups[0][2].map(([n,text])=>[n,text.replace(' (לפי הטבלה שבתקנות)','')]));
+    const water=new Map(groups[1][2]);
+    const mechanical=new Map(groups[2][2].map(([n,mass,height])=>[n,n==='0'?mass:mass+' / '+height]));
+    const rows=Array.from({length:10},(_,i)=>[String(i),solids.get(String(i))??'—',water.get(String(i))??'—',mechanical.get(String(i))??'—']);
+    details.append(makeTable(['ספרה','1: מוצקים','2: מים','3: מכני (ישן)'],rows));
+    details.append(el('p','לפי ת״י 981. הספרה השלישית היא בסימון הישן; כיום פגיעות מכניות מסומנות IK.','subtle'));
+    panel.append(details); heading.after(panel);
   }
   renderIp();
   new MutationObserver(renderIp).observe(main,{childList:true});
