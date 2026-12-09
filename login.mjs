@@ -45,6 +45,7 @@ async function start(member, offline = false) {
     if (!source) throw new AccessError(503,'runtime');
     await cached?.write(member.id,source).catch(()=>{});
   }
+  history.replaceState(history.state,'','#dashboard');
   globalThis.electroProWorkspace = { id:member.id,migrateLocal:!offline && member.role === 'admin' };
   const url = URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   try { await import(url); } finally { URL.revokeObjectURL(url); }
@@ -57,6 +58,7 @@ async function start(member, offline = false) {
   gate.hidden = true;
   element('workspace-skip').hidden = false;
   adminButton.hidden = member.role !== 'admin';
+  mountDashboard();
   element('main').focus({preventScroll:true});
   if (manageOnEntry && member.role === 'admin') {
     manageOnEntry = false;
@@ -388,4 +390,118 @@ function mountIpReference() {
   }
   renderIp();
   new MutationObserver(renderIp).observe(main,{childList:true});
+}
+
+/* Dashboard: use live navigation, never duplicate calculation logic or access policy. */
+function mountDashboard() {
+  const main=element('main'), nav=element('nav'), projects=element('projects');
+  if (!main || !nav || main.dataset.dashboardMounted) return;
+  main.dataset.dashboardMounted='1';
+  const make=(tag,cls,value)=>{
+    const n=document.createElement(tag);
+    if(cls)n.className=cls;
+    if(value!=null)n.textContent=value;
+    return n;
+  };
+  const style=make('style');
+  style.textContent=`
+    .ep-home{margin:18px 0 24px}
+    .ep-home-header{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+    .ep-home-header h2{font-size:clamp(20px,2.8vw,27px);margin:0 0 4px;letter-spacing:-.025em}
+    .ep-home-header p{color:var(--muted);font-size:13px;margin:0}
+    .ep-home-project{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;max-width:100%;overflow-wrap:anywhere;color:var(--muted);font-size:12px}
+    .ep-home-project strong{color:var(--ink);margin-inline-start:6px}
+    .ep-home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+    .ep-home-card{display:grid;grid-template-columns:44px minmax(0,1fr) 18px;align-items:center;text-align:start;gap:12px;min-height:108px;padding:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);transition:transform .16s,border-color .16s}
+    .ep-home-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+    .ep-home-card:active{transform:none}
+    .ep-home-icon{display:grid;place-items:center;width:44px;height:44px;background:var(--accent-soft);color:var(--accent-ink);border-radius:11px}
+    .ep-home-icon svg{width:24px;height:24px}
+    .ep-home-card strong{display:block;font-size:15px;margin-bottom:3px;line-height:1.35}
+    .ep-home-card small{display:block;color:var(--muted);font-size:12px;line-height:1.5}
+    .ep-home-arrow{font-size:23px;color:var(--muted)}
+    .ep-home-admin{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--raised);padding:12px 15px}
+    .ep-home-admin strong{display:block;font-size:14px}
+    .ep-home-admin small{display:block;color:var(--muted);font-size:12px}
+    @media(max-width:600px){
+      .ep-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+      .ep-home-card{grid-template-columns:1fr auto;gap:8px;min-height:128px;padding:12px;align-content:start}
+      .ep-home-icon{width:36px;height:36px}
+      .ep-home-icon svg{width:20px;height:20px}
+      .ep-home-copy{grid-column:1/-1;grid-row:2}
+      .ep-home-arrow{grid-column:2;grid-row:1}
+      .ep-home-card strong{font-size:14px}
+      .ep-home-card small{font-size:11px}
+    }
+    @media(max-width:330px){.ep-home-grid{grid-template-columns:1fr}}
+    @media(prefers-reduced-motion:reduce){.ep-home-card{transition:none}}
+    @media print{.ep-home{display:none!important}}
+  `;
+  document.head.append(style);
+  const label=n=>(n.textContent.trim()||n.getAttribute('aria-label')||n.title||'').trim();
+  const isHome=n=>n.getAttribute('href')==='#dashboard'||/^(דשבורד|לוח בקרה|בית|ראשי|סקירה כללית|מסך הבית)$/.test(label(n));
+  const desc=t=>{
+    if(/מפל מתח/.test(t))return 'בדיקת מפל המתח ותכנון הזנה';
+    if(/מבטח|הגנות/.test(t))return 'בחירת הגנה ובדיקת התאמה למעגל';
+    if(/מעגל|כבל|חתך/.test(t))return 'תכנון, בחירת חתך ובדיקת מעגלים';
+    if(/טבלאות|נוסחאות/.test(t))return 'נתוני ייחוס וטבלאות מקצועיות';
+    if(/דוח|דו״ח|דו"ח/.test(t))return 'הפקת מסמכים ותוצאות';
+    if(/פרויקט|שמור|היסטורי/.test(t))return 'גישה לעבודה ולנתונים הקיימים';
+    return 'פתיחת סביבת העבודה';
+  };
+  let signature='';
+  function render(){
+    const view=main.querySelector(':scope > .view'), old=main.querySelector('#ep-home');
+    const home=location.hash==='#dashboard'||!location.hash;
+    if(!home||!view){old?.remove();signature='';return;}
+    const routes=[...nav.querySelectorAll('a[href],button')].filter(n=>!n.hidden&&!n.disabled&&label(n)&&!isHome(n)&&!/ניהול משתמשים|הצעות מחיר|יציאה/.test(label(n)));
+    const quote=element('ep-quote-entry');
+    const admin=currentMember?.role==='admin'&&!adminButton.hidden;
+    const project=projects?.selectedOptions[0]?.textContent||'לא נבחר פרויקט';
+    const next=JSON.stringify([routes.map(n=>[n.getAttribute('href'),label(n)]),!!quote,admin,project]);
+    if(old&&view.contains(old)&&signature===next)return;
+    old?.remove();signature=next;
+    const section=make('section','ep-home');section.id='ep-home';section.setAttribute('aria-labelledby','ep-home-title');
+    const header=make('div','ep-home-header'),intro=make('div'),h=make('h2',null,'מרכז העבודה');
+    h.id='ep-home-title';intro.append(h,make('p',null,'כל כלי התכנון והניהול במקום אחד'));
+    const badge=make('div','ep-home-project','פרויקט פעיל:');badge.append(make('strong',null,project));
+    header.append(intro,badge);section.append(header);
+    const grid=make('div','ep-home-grid');
+    function card(title,detail,action,source){
+      const btn=make('button','ep-home-card');btn.type='button';
+      const icon=make('span','ep-home-icon');icon.setAttribute('aria-hidden','true');
+      const original=source?.querySelector('svg');
+      if(original){const copy=original.cloneNode(true);copy.removeAttribute('id');copy.setAttribute('aria-hidden','true');icon.append(copy);}
+      else{
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(k,v);
+        const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+        p.setAttribute('d',source?'M13 2 4 14h7l-1 8 10-13h-7z':'M7 3h7l5 5v13H5V3h2m7 0v6h5M8 13h8m-8 4h6');svg.append(p);icon.append(svg);
+      }
+      const copy=make('span','ep-home-copy');copy.append(make('strong',null,title),make('small',null,detail));
+      const arrow=make('span','ep-home-arrow','‹');arrow.setAttribute('aria-hidden','true');
+      btn.append(icon,copy,arrow);btn.addEventListener('click',action);grid.append(btn);
+    }
+    for(const route of routes)card(label(route),desc(label(route)),()=>{
+      const target=[...nav.querySelectorAll('a[href],button')].find(n=>n.getAttribute('href')===route.getAttribute('href')&&label(n)===label(route));
+      (target||route).click();
+    },route);
+    if(quote)card('הצעות מחיר','הכנת הצעות, מחירון, פרטי עסק והיסטוריה',()=>element('ep-quote-entry')?.click());
+    section.append(grid);
+    if(admin){
+      const block=make('div','ep-home-admin'),copy=make('div');
+      copy.append(make('strong',null,'ניהול האפליקציה'),make('small',null,'משתמשים והרשאות גישה'));
+      const btn=make('button','button secondary','ניהול משתמשים');btn.type='button';
+      btn.onclick=()=>{if(currentMember?.role==='admin'&&!adminButton.hidden)void openAdmin();};
+      block.append(copy,btn);section.append(block);
+    }
+    const hero=view.querySelector(':scope > .hero');
+    if(hero)hero.after(section);else view.prepend(section);
+  }
+  const observer=new MutationObserver(render);
+  observer.observe(main,{childList:true,subtree:true});
+  observer.observe(nav,{childList:true,subtree:true});
+  observer.observe(adminButton,{attributes:true,attributeFilter:['hidden']});
+  if(projects){observer.observe(projects,{childList:true,subtree:true});projects.addEventListener('change',render);}
+  addEventListener('hashchange',render);render();
 }
