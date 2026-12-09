@@ -60,7 +60,7 @@ async function start(member, offline = false) {
   adminButton.hidden = member.role !== 'admin';
   mountDashboard();
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.3.7';
+  releaseLabel.textContent='גרסה 2.3.8';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
@@ -409,7 +409,24 @@ function mountDashboard() {
   };
   const style=make('style');
   style.textContent=`
-    .ep-home{margin:18px 0 24px}
+    .ep-home{margin:0 0 22px}
+    .ep-home-active .top,.ep-home-active #ep-quote-entry,.ep-home-active #access-admin{display:none!important}
+    .ep-home-active .access-admin-bar:not(:has(#access-update:not([hidden]))){display:none!important}
+    .ep-home-active main{padding-top:20px}
+    .ep-home-active main>.view>.hero{display:none}
+    .ep-home-welcome{background:linear-gradient(120deg,#112131,#1b4350);color:#fff;border-radius:16px;padding:22px;margin-bottom:20px;box-shadow:var(--shadow)}
+    .ep-home-welcome h1{color:#fff;margin:5px 0;font-size:clamp(24px,4vw,36px)}
+    .ep-home-welcome p{color:#d5e7ec;font-size:13px;margin:0}
+    .ep-home-welcome small{color:#80e8d2;font-weight:700;letter-spacing:.1em}
+    .ep-home-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:15px 0 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+    .ep-home-tools select{min-width:0;flex:1 1 145px;max-width:100%;font-size:16px}
+    .ep-home-tools label{font-size:12px;color:var(--muted)}
+    .ep-home-tools .button{font-size:12px;min-height:40px}
+    .ep-home-overview{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px}
+    .ep-home-overview>summary{cursor:pointer;font-weight:700;color:var(--ink);padding:4px}
+    .ep-home-overview .metrics{margin:12px 0}
+    @media(max-width:850px){.ep-home-active .rail nav{display:none!important}}
+    @media(max-width:600px){.ep-home-active main{padding-top:14px}.ep-home-welcome{padding:16px;margin-bottom:16px}.ep-home-tools select{flex-basis:65%}}
     .ep-home-header{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 14px}
     .ep-home-header h2{font-size:clamp(20px,2.8vw,27px);margin:0 0 4px;letter-spacing:-.025em}
     .ep-home-header p{color:var(--muted);font-size:13px;margin:0}
@@ -429,7 +446,7 @@ function mountDashboard() {
     .ep-home-admin small{display:block;color:var(--muted);font-size:12px}
     @media(max-width:600px){
       .ep-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-      .ep-home-card{grid-template-columns:1fr auto;gap:8px;min-height:128px;padding:12px;align-content:start}
+      .ep-home-card{grid-template-columns:1fr auto;gap:8px;min-height:112px;padding:11px;align-content:start}
       .ep-home-icon{width:36px;height:36px}
       .ep-home-icon svg{width:20px;height:20px}
       .ep-home-copy{grid-column:1/-1;grid-row:2}
@@ -458,19 +475,26 @@ function mountDashboard() {
     const view=main.querySelector(':scope > .view'), old=main.querySelector('#ep-home');
     const active=nav.querySelector('[aria-current="page"]');
     const home=active ? active.getAttribute('href')==='#dashboard' : location.hash==='#dashboard'||!location.hash;
+    const isHomeVisible=!!(home&&view&&!main.hidden);
+    workspace.classList.toggle('ep-home-active',isHomeVisible);
     if(!home||!view){old?.remove();signature='';return;}
+    if(main.hidden)return;
     const routes=[...nav.querySelectorAll('a[href],button')].filter(n=>!n.hidden&&!n.disabled&&label(n)&&!isHome(n)&&!/ניהול משתמשים|הצעות מחיר|יציאה/.test(label(n)));
     const quote=element('ep-quote-entry');
     const admin=currentMember?.role==='admin'&&!adminButton.hidden;
     const project=projects?.selectedOptions[0]?.textContent||'לא נבחר פרויקט';
-    const next=JSON.stringify([routes.map(n=>[n.getAttribute('href'),label(n)]),!!quote,admin,project]);
+    const choices=projects?[...projects.options].map(o=>[o.value,o.textContent]):[];
+    const next=JSON.stringify([routes.map(n=>[n.getAttribute('href'),label(n)]),!!quote,admin,project,choices,projects?.value]);
     if(old&&view.contains(old)&&signature===next)return;
     old?.remove();signature=next;
     const section=make('section','ep-home');section.id='ep-home';section.setAttribute('aria-labelledby','ep-home-title');
-    const header=make('div','ep-home-header'),intro=make('div'),h=make('h2',null,'מרכז העבודה');
-    h.id='ep-home-title';intro.append(h,make('p',null,'כל כלי התכנון והניהול במקום אחד'));
+    const welcome=make('div','ep-home-welcome');
+    welcome.append(make('small',null,'ELECTROPRO'),make('h1',null,'מרכז העבודה'),make('p',null,'כל כלי התכנון והניהול החשמלי במקום אחד'));
+    section.append(welcome);
+    const header=make('div','ep-home-header'),intro=make('div'),h=make('h2',null,'מה תרצה לעשות?');
+    h.id='ep-home-title';intro.append(h);
     const badge=make('div','ep-home-project','פרויקט פעיל:');badge.append(make('strong',null,project));
-    header.append(intro,badge);section.append(header);
+    header.append(intro);section.append(header);
     const grid=make('div','ep-home-grid');
     function card(title,detail,action,source){
       const btn=make('button','ep-home-card');btn.type='button';
@@ -487,12 +511,28 @@ function mountDashboard() {
       const arrow=make('span','ep-home-arrow','‹');arrow.setAttribute('aria-hidden','true');
       btn.append(icon,copy,arrow);btn.addEventListener('click',action);grid.append(btn);
     }
-    for(const route of routes)card(label(route),desc(label(route)),()=>{
+    const routeTitles={'#circuits':['מעגלים · תכנון חשמל','חישובי מפל מתח, חתך כבל ומבטח'],'#current':['מחשבון זרם','חישוב זרם עבודה לפי נתוני העומס'],'#reference':['טבלאות ונוסחאות','טבלאות מקצועיות ונתוני ייחוס'],'#report':['דוח פרויקט','הפקת דוח וייצוא נתונים']};
+    for(const route of routes) {
+      const copy=routeTitles[route.getAttribute('href')]||[label(route),desc(label(route))];
+      card(copy[0],copy[1],()=>{
       const target=[...nav.querySelectorAll('a[href],button')].find(n=>n.getAttribute('href')===route.getAttribute('href')&&label(n)===label(route));
       (target||route).click();
     },route);
+    }
     if(quote)card('הצעות מחיר','הכנת הצעות, מחירון, פרטי עסק והיסטוריה',()=>element('ep-quote-entry')?.click());
     section.append(grid);
+    const tools=make('div','ep-home-tools');
+    if(projects){
+      const l=make('label',null,'פרויקט פעיל');l.htmlFor='ep-home-project-select';
+      const select=make('select');select.id='ep-home-project-select';
+      for(const [value,title] of choices){const opt=make('option',null,title);opt.value=value;select.append(opt);}
+      select.value=projects.value;
+      select.onchange=()=>{projects.value=select.value;projects.dispatchEvent(new Event('change',{bubbles:true}));};
+      tools.append(l,select);
+    }
+    const newProject=make('button','button secondary','+ פרויקט חדש');newProject.type='button';newProject.onclick=()=>element('new-project')?.click();
+    const logout=make('button','button secondary','יציאה');logout.type='button';logout.onclick=()=>element('access-logout')?.click();
+    tools.append(newProject,logout);section.append(tools);
     if(admin){
       const block=make('div','ep-home-admin'),copy=make('div');
       copy.append(make('strong',null,'ניהול האפליקציה'),make('small',null,'משתמשים והרשאות גישה'));
@@ -500,11 +540,18 @@ function mountDashboard() {
       btn.onclick=()=>{if(currentMember?.role==='admin'&&!adminButton.hidden)void openAdmin();};
       block.append(copy,btn);section.append(block);
     }
-    const hero=view.querySelector(':scope > .hero');
-    if(hero)hero.after(section);else view.prepend(section);
+    view.prepend(section);
+    if(!view.querySelector(':scope > .ep-home-overview')){
+      const nodes=[...view.children].filter(n=>n.matches('.metrics,.grid-main'));
+      if(nodes.length){
+        const details=make('details','ep-home-overview');
+        details.append(make('summary',null,'סקירת הפרויקט ונתוני הבקרה'),...nodes);
+        view.append(details);
+      }
+    }
   }
   const observer=new MutationObserver(render);
-  observer.observe(main,{childList:true,subtree:true});
+  observer.observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
   observer.observe(nav,{childList:true,subtree:true});
   observer.observe(adminButton,{attributes:true,attributeFilter:['hidden']});
   if(projects){observer.observe(projects,{childList:true,subtree:true});projects.addEventListener('change',render);}
