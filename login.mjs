@@ -59,6 +59,10 @@ async function start(member, offline = false) {
   element('workspace-skip').hidden = false;
   adminButton.hidden = member.role !== 'admin';
   mountDashboard();
+  const releaseLabel=document.createElement('span');
+  releaseLabel.textContent='גרסה 2.3.7';
+  releaseLabel.dir='rtl';
+  document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
   if (manageOnEntry && member.role === 'admin') {
     manageOnEntry = false;
@@ -452,7 +456,8 @@ function mountDashboard() {
   let signature='';
   function render(){
     const view=main.querySelector(':scope > .view'), old=main.querySelector('#ep-home');
-    const home=location.hash==='#dashboard'||!location.hash;
+    const active=nav.querySelector('[aria-current="page"]');
+    const home=active ? active.getAttribute('href')==='#dashboard' : location.hash==='#dashboard'||!location.hash;
     if(!home||!view){old?.remove();signature='';return;}
     const routes=[...nav.querySelectorAll('a[href],button')].filter(n=>!n.hidden&&!n.disabled&&label(n)&&!isHome(n)&&!/ניהול משתמשים|הצעות מחיר|יציאה/.test(label(n)));
     const quote=element('ep-quote-entry');
