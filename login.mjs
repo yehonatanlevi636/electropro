@@ -49,6 +49,7 @@ async function start(member, offline = false) {
   try { await import(url); } finally { URL.revokeObjectURL(url); }
   currentMember = member;
   mountQuotes(access);
+  mountIpReference();
   running = true;
   workspace.inert = false;
   workspace.hidden = false;
@@ -261,4 +262,66 @@ try {
   void resume();
 } catch {
   screen('עדיין לא הוגדר שירות הכניסה.','unconfigured');
+}
+
+/* IP reference: Israeli Electricity Regulations, KT 5474 (1992), p. 6.
+   Kept in the reference view only; does not alter the calculation runtime. */
+function mountIpReference() {
+  const main = document.getElementById('main');
+  if (!main || main.dataset.ipReferenceMounted) return;
+  main.dataset.ipReferenceMounted = '1';
+  const groups = [
+    ['ספרה ראשונה – מוצקים ומגע בחלקים חיים', ['ספרה','משמעות'], [
+      ['0','ללא הגנה'],['1','גופים מוצקים מעל 50 מ״מ'],['2','גופים מוצקים מעל 12 מ״מ (לפי הטבלה שבתקנות)'],
+      ['3','גופים מוצקים מעל 2.5 מ״מ'],['4','גופים מוצקים מעל 1 מ״מ'],['5','הגנה מפני הצטברות אבק מזיקה'],['6','אטימות לאבק']]],
+    ['ספרה שנייה – חדירת מים', ['ספרה','משמעות'], [
+      ['0','ללא הגנה'],['1','טפטוף אנכי'],['2','טפטוף כשהמעטפת מוטה עד 15°'],['3','גשם'],
+      ['4','התזת מים'],['5','סילון מים'],['6','סילון מים חזק'],['7','טבילה זמנית'],['8','אטימות למים בתנאי הבדיקה']]],
+    ['ספרה שלישית – פגיעות מכניות (סימון ישן)', ['ספרה','מסת ההולם','גובה'], [
+      ['0','ללא הגנה','—'],['1','150 גרם','15 ס״מ'],['2','150 גרם','25 ס״מ'],['3','250 גרם','20 ס״מ'],
+      ['5','500 גרם','40 ס״מ'],['7','1.5 ק״ג','40 ס״מ'],['9','5 ק״ג','40 ס״מ']]]
+  ];
+  const el = (tag, value, cls) => {
+    const node = document.createElement(tag);
+    if (value != null) node.textContent = value;
+    if (cls) node.className = cls;
+    return node;
+  };
+  const makeTable = (headers, rows) => {
+    const wrap = el('div');
+    wrap.style.overflowX = 'auto';
+    const table = el('table'), head = el('thead'), hr = el('tr'), body = el('tbody');
+    for (const title of headers) { const th = el('th',title); th.scope='col'; hr.append(th); }
+    head.append(hr);
+    for (const row of rows) { const tr=el('tr'); for (const value of row) tr.append(el('td',value)); body.append(tr); }
+    table.append(head,body); wrap.append(table); return wrap;
+  };
+  let expanded = false;
+  function renderIp() {
+    const view = main.querySelector(':scope > .view');
+    const heading = view?.querySelector(':scope > .section-title');
+    if (!heading || heading.querySelector('h1')?.textContent.trim() !== 'טבלאות ונוסחאות' || view.querySelector('#ep-ip-reference')) return;
+    const panel = el('section',null,'panel'); panel.id='ep-ip-reference';
+    panel.style.marginBlockEnd = '17px';
+    const details=el('details'); details.open=expanded; details.style.cssText='border:0;padding:16px';
+    const summary=el('summary','דרגות הגנה IP – תקנות החשמל'); summary.style.fontSize='18px';
+    details.append(summary);
+    details.addEventListener('toggle',()=>{ expanded=details.open; });
+    details.append(el('p','סיכום טבלת IPXXX לפי ת״י 981 שבתוספת לתקנות החשמל (מעגלים סופיים), קובץ התקנות 5474, 5.10.1992, עמ׳ 6.','subtle'));
+    details.append(el('p','הספרה הראשונה מציינת מוצקים ומגע; השנייה מים; השלישית פגיעות מכניות לפי הסימון הישן. X מציין דרגה שלא צוינה. בסימון IEC 60529 המודרני יש שתי ספרות אופייניות; פגיעות מכניות מסומנות בנפרד לפי IEC 62262 (IK).','subtle'));
+    for (const [title, headers, rows] of groups) {
+      const sub=el('details'); sub.append(el('summary',title),makeTable(headers,rows)); details.append(sub);
+    }
+    const example=el('details'); example.append(el('summary','דוגמאות לקריאת סימון'));
+    example.append(makeTable(['סימון','פירוש'],[['IP44','מוצקים מעל 1 מ״מ והתזת מים'],['IP55','הגנה מאבק מזיק ומסילוני מים'],['IP65','אטימות לאבק וסילוני מים'],['IP559 (ישן)','הגנה מאבק ומסילון מים; הולם 5 ק״ג מגובה 40 ס״מ']]));
+    example.append(el('p','הדירוג אינו אישור התאמה לכל תנאי התקנה. טבילה אינה בהכרח מעידה על עמידות בסילוני מים.','subtle')); details.append(example);
+    const sources=el('p');
+    for (const [label,url] of [['הטבלה המקורית בקובץ התקנות','https://olaw.org.il/takanot/takanot-5474.pdf#page=6'],['IEC 60529','https://webstore.iec.ch/en/publication/2452'],['IEC 62262 (IK)','https://webstore.iec.ch/en/publication/71109']]) {
+      if(sources.childNodes.length) sources.append(document.createTextNode(' · '));
+      const a=el('a',label); a.href=url; a.target='_blank'; a.rel='noopener noreferrer'; sources.append(a);
+    }
+    details.append(sources); panel.append(details); heading.after(panel);
+  }
+  renderIp();
+  new MutationObserver(renderIp).observe(main,{childList:true});
 }
