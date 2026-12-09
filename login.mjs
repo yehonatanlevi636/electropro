@@ -8,6 +8,7 @@ const login = element('access-login'), passwordForm = element('access-password')
 const status = element('access-status'), title = element('access-title'), retry = element('access-retry');
 const adminDialog = element('access-admin-dialog'), adminStatus = element('access-admin-status');
 const adminButton = element('access-admin'), memberList = element('access-members');
+const updateButton = element('access-update');
 const issued = element('access-issued'), createForm = element('access-create');
 const cached = 'caches' in globalThis ? runtimeStore(caches, new URL('./',location.href).href) : null;
 let access;
@@ -169,44 +170,58 @@ async function loadMembers() {
   const signedInAt = new Intl.DateTimeFormat('he-IL',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Jerusalem'});
   try {
     const {members} = await access.admin('list');
+    if (!adminDialog.open) return;
     memberList.replaceChildren();
     for (const member of members) {
       const item = document.createElement('li'), label = document.createElement('span');
-      const state = member.role === 'admin' ? 'מנהל' : !member.active ? 'חסום' : member.needs_password ? 'ממתין לכניסה ראשונה' : 'פעיל';
-      label.textContent = member.email+' · '+state;
+      const state = !member.active ? 'חסום' : member.needs_password ? 'נדרשת החלפת סיסמה' : 'פעיל';
+      const details = document.createElement('div');
+      details.className = 'admin-member-details';
+      const email = document.createElement('strong');
+      email.dir = 'ltr';
+      email.textContent = member.email;
+      const badge = document.createElement('span');
+      badge.className = 'admin-member-state';
+      badge.dataset.state = !member.active ? 'inactive' : member.needs_password ? 'pending' : 'active';
+      badge.textContent = member.role === 'admin' ? 'מנהל · '+state : state;
+      label.className = 'admin-member-identity';
+      label.append(email,badge);
       if (Object.hasOwn(member,'last_sign_in_at')) {
         const activity = document.createElement('small');
         activity.className = 'admin-activity';
         const date = new Date(member.last_sign_in_at);
         activity.textContent = member.last_sign_in_at && Number.isFinite(date.getTime()) ?
           'כניסה אחרונה · '+signedInAt.format(date) : 'טרם נרשמה כניסה';
-        label.append(activity);
+        details.append(activity);
       }
-      item.append(label);
+      details.prepend(label);
+      item.append(details);
+      const controls = document.createElement('div');
+      controls.className = 'admin-member-actions';
       if (member.role === 'member') {
         const button = document.createElement('button');
         button.className = 'button secondary';
         button.textContent = member.active ? 'חסימת גישה' : 'הפעלת גישה';
         button.onclick = async () => {
+          if (!confirm(button.textContent+' עבור '+member.email+'?')) return;
           button.disabled = true;
           try { await access.admin('set-active',{id:member.id,active:!member.active}); await loadMembers(); }
           catch { adminStatus.textContent = 'שינוי הגישה לא הושלם.'; button.disabled = false; }
         };
-        item.append(button);
+        controls.append(button);
       }
-      const controls = document.createElement('div');
-      controls.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
       const form = document.createElement('form');
+      form.className = 'admin-member-password';
       form.hidden = true;
       const password = document.createElement('input');
-      password.type = 'password'; password.minLength = 12; password.required = true;
+      password.type = 'password'; password.minLength = 12; password.required = true; password.dir = 'ltr';
       password.autocomplete = 'new-password'; password.placeholder = 'סיסמה חדשה (12 תווים לפחות)';
       password.setAttribute('aria-label','סיסמה חדשה עבור '+member.email);
       const submit = document.createElement('button');
       submit.type = 'submit'; submit.className = 'button primary'; submit.textContent = 'שמירה';
       const cancel = document.createElement('button');
       cancel.type = 'button'; cancel.className = 'button secondary'; cancel.textContent = 'ביטול';
-      cancel.onclick = () => { form.reset(); form.hidden = true; };
+      cancel.onclick = () => { form.reset(); form.hidden = true; change.focus(); };
       form.append(password,submit,cancel);
       const change = document.createElement('button');
       change.type = 'button'; change.className = 'button secondary'; change.textContent = 'שינוי סיסמה';
@@ -218,8 +233,8 @@ async function loadMembers() {
         reset.disabled = true;
         try {
           const result = await access.admin('reset-password',{id:member.id});
-          issued.querySelector('output').textContent = result.email+' / '+result.password;
-          issued.hidden = false;
+          if (!adminDialog.open) return;
+          showTemporaryPassword(result);
           await loadMembers();
           adminStatus.textContent = result.stateWarning ? 'הסיסמה אופסה, אך עדכון מצב החשבון נכשל. נסה שוב.' : 'הסיסמה אופסה בהצלחה. העתק את הסיסמה הזמנית לפני סגירת החלון.';
           if (member.id === currentMember.id) {
@@ -252,6 +267,12 @@ async function loadMembers() {
   }
 }
 
+function showTemporaryPassword(account) {
+  issued.querySelector('output').textContent = account.email+' / '+account.password;
+  issued.hidden = false;
+  issued.scrollIntoView({block:'nearest'});
+}
+
 async function openAdmin() {
   if (currentMember?.role !== 'admin') return;
   if (!adminDialog.open) adminDialog.showModal();
@@ -273,8 +294,7 @@ createForm.addEventListener('submit',async event=>{
   try {
     const account = await access.admin('create',{email:new FormData(createForm).get('email')});
     if (adminDialog.open) {
-      issued.querySelector('output').textContent = account.email+' / '+account.password;
-      issued.hidden = false;
+      showTemporaryPassword(account);
       createForm.reset();
       await loadMembers();
     }
@@ -293,8 +313,13 @@ if ('serviceWorker' in navigator) {
   // Also refresh the public sign-in shell when no workspace has been opened.
   const persistent = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if (persistent && !running && !document.activeElement?.matches('input[type=password]')) location.reload();
+    if (!persistent) return;
+    if (running) updateButton.hidden = false;
+    else if (!document.activeElement?.matches('input[type=password]')) location.reload();
   });
+  updateButton.onclick = () => {
+    if (confirm('לפתוח את הגרסה החדשה? שמור תחילה שינויים פתוחים.')) location.reload();
+  };
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 try {
@@ -313,22 +338,23 @@ try {
   screen('עדיין לא הוגדר שירות הכניסה.','unconfigured');
 }
 
-/* IP reference: Israeli Electricity Regulations, KT 5474 (1992), p. 6.
-   Kept in the reference view only; does not alter the calculation runtime. */
+/* Enclosure protection reference, aligned with the workbook's IP sheet. */
 function mountIpReference() {
   const main = document.getElementById('main');
   if (!main || main.dataset.ipReferenceMounted) return;
   main.dataset.ipReferenceMounted = '1';
-  const groups = [
-    ['ספרה ראשונה – מוצקים ומגע בחלקים חיים', ['ספרה','משמעות'], [
-      ['0','ללא הגנה'],['1','גופים מוצקים מעל 50 מ״מ'],['2','גופים מוצקים מעל 12 מ״מ (לפי הטבלה שבתקנות)'],
-      ['3','גופים מוצקים מעל 2.5 מ״מ'],['4','גופים מוצקים מעל 1 מ״מ'],['5','הגנה מפני הצטברות אבק מזיקה'],['6','אטימות לאבק']]],
-    ['ספרה שנייה – חדירת מים', ['ספרה','משמעות'], [
-      ['0','ללא הגנה'],['1','טפטוף אנכי'],['2','טפטוף כשהמעטפת מוטה עד 15°'],['3','גשם'],
-      ['4','התזת מים'],['5','סילון מים'],['6','סילון מים חזק'],['7','טבילה זמנית'],['8','אטימות למים בתנאי הבדיקה']]],
-    ['ספרה שלישית – פגיעות מכניות (סימון ישן)', ['ספרה','מסת ההולם','גובה'], [
-      ['0','ללא הגנה','—'],['1','150 גרם','15 ס״מ'],['2','150 גרם','25 ס״מ'],['3','250 גרם','20 ס״מ'],
-      ['5','500 גרם','40 ס״מ'],['7','1.5 ק״ג','40 ס״מ'],['9','5 ק״ג','40 ס״מ']]]
+  const rows = [
+    ['0','ללא הגנה','ללא הגנה'],
+    ['1','50 מ״מ ומעלה','טפטוף אנכי'],
+    ['2','12.5 מ״מ ומעלה','טפטוף בהטיה עד 15°'],
+    ['3','2.5 מ״מ ומעלה','התזה עד 60° מהאנך'],
+    ['4','1 מ״מ ומעלה','נתזים מכל כיוון'],
+    ['5','מוגן מאבק','סילוני מים'],
+    ['6','אטום לאבק','סילוני מים חזקים'],
+    ['7','—','טבילה זמנית'],
+    ['8','—','טבילה לפי תנאים מוסכמים עם היצרן'],
+    ['9','—','סילון בלחץ ובטמפרטורה גבוהים'],
+    ['X','דרגה לא צוינה','דרגה לא צוינה']
   ];
   const el = (tag, value, cls) => {
     const node = document.createElement(tag);
@@ -356,12 +382,8 @@ function mountIpReference() {
     const summary=el('summary','טבלת דרגות הגנה IP'); summary.style.fontSize='18px';
     details.append(summary);
     details.addEventListener('toggle',()=>{ expanded=details.open; });
-    const solids=new Map(groups[0][2].map(([n,text])=>[n,text.replace(' (לפי הטבלה שבתקנות)','')]));
-    const water=new Map(groups[1][2]);
-    const mechanical=new Map(groups[2][2].map(([n,mass,height])=>[n,n==='0'?mass:mass+' / '+height]));
-    const rows=Array.from({length:10},(_,i)=>[String(i),solids.get(String(i))??'—',water.get(String(i))??'—',mechanical.get(String(i))??'—']);
-    details.append(makeTable(['ספרה','1: מוצקים','2: מים','3: מכני (ישן)'],rows));
-    details.append(el('p','לפי ת״י 981. הספרה השלישית היא בסימון הישן; כיום פגיעות מכניות מסומנות IK.','subtle'));
+    details.append(makeTable(['ספרה','ראשונה · מוצקים וגישה','שנייה · מים'],rows));
+    details.append(el('p','טבלת IP לפי IEC 60529. פגיעות מכניות מדורגות לפי IK בתקן IEC 62262. הספרה השלישית בטבלת ת״י 981 שייכת לסימון ההיסטורי.','subtle'));
     panel.append(details); heading.after(panel);
   }
   renderIp();

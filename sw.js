@@ -1,9 +1,9 @@
-const version = 'v2.3.4-quotes-passwords-20261209';
+const version = 'v2.3.5-workspace-20261209';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
-  './', './index.html', './style.css', './login.css?v=216', './login.mjs', './access-client.mjs',
+  './', './index.html', './style.css', './login.css?v=217', './login.mjs', './access-client.mjs',
   './quotation.mjs', './quotation-pdf.mjs', './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const urls = new Set(files.map(path => new URL(path,scope).href));

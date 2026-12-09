@@ -96,11 +96,8 @@ export async function quotationPdf(model) {
     const height=first?155:94;
     box(left,58,width,height,navy);
     box(right-8,58,8,height,teal);
-    text(model.company,right-28,first?82:76,{size:first?42:30,color:'#fff',weight:700,max:mark?760:1000});
-    if(first) {
-      wrap(model.contact,mark?800:1000,21).slice(0,2).forEach((line,i)=>
-        text(line,right-28,140+25*i,{size:21,color:'#d8e9ee',max:mark?800:1000}));
-    } else{
+    text(model.company,right-28,first?110:76,{size:first?42:30,color:'#fff',weight:700,max:mark?760:1000});
+    if(!first){
       text(model.title+'  '+model.reference,right-28,113,{size:23,color:'#d8e9ee'});
     }
     if (mark) {
@@ -123,7 +120,7 @@ export async function quotationPdf(model) {
     return true;
   }
   function tableHeader() {
-    room(52);
+    room(97);
     box(left,y,width,46,navy);
     let x=right;
     columns.forEach((w,i)=>{
@@ -153,6 +150,7 @@ export async function quotationPdf(model) {
     text('טיוטה · פרטי ההצעה טרם הושלמו',right-14,y+9,{size:22,weight:700});
     y+=61;
   }
+  block('פרטי העסק',model.contact);
   block('לכבוד',model.recipient);
   block('פרויקט',model.project);
 
@@ -166,7 +164,7 @@ export async function quotationPdf(model) {
     let line=0;
     while(line<description.length){
       const remaining=description.length-line;
-      if(room(Math.min(remaining,4)*32+19))tableHeader();
+      if(room(51))tableHeader();
       const count=Math.min(remaining,Math.floor((bottom-y-19)/32));
       if(count<1){endPage();startPage();tableHeader();continue}
       const height=count*32+19;
@@ -176,6 +174,7 @@ export async function quotationPdf(model) {
         if(col===1)description.slice(line,line+count).forEach((part,n)=>
           text(part,x-10,y+9+n*32,{size:25,max:w-20}));
         else if(line===0)text(row[col],x-10,y+9,{size:24,max:w-20,weight:col===5?700:400});
+        else if(col===0)text(row[0],x-10,y+9,{size:18,max:w-20});
         x-=w;
       });
       y+=height;
