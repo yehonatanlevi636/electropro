@@ -1,4 +1,4 @@
-const version = 'v2.3.0-quotation-history-20261208';
+const version = 'v2.3.1-quotation-all-members-20261209';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
