@@ -24,8 +24,8 @@ export function mountQuotes(access){
  const brand=nav.parentElement.querySelector('.brand');
  const entry=make('button','הצעות מחיר','button secondary');
  entry.id='ep-quote-entry';entry.type='button';
- const actions=document.querySelector('.top-actions');
- if(actions)actions.prepend(entry);else nav.before(entry);
+ const actions=document.querySelector('.access-admin-bar');
+ if(actions){actions.prepend(entry);actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;padding:10px 18px;align-items:center';entry.style.cssText='flex:1 1 140px;min-height:44px';}else nav.before(entry);
  const panel=make('section',null,'eq-panel');panel.hidden=true;main.before(panel);
  let data=blank(),q=fresh(),loaded=false,busy=false,dirty=false,revision=null;
  const top=make('div',null,'eq-top'), title=make('h1','הצעות מחיר'), back=make('button','חזרה לחישובים','button secondary');
