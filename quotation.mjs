@@ -22,17 +22,10 @@ export function mountQuotes(access){
  const nav=document.getElementById('nav'), main=document.getElementById('main');
  if(!nav||!main||document.getElementById('ep-quote-entry'))return;
  const brand=nav.parentElement.querySelector('.brand');
- if(!brand)return;
- const railHeading=make('div',null,'eq-rail-heading');
- const menu=make('details',null,'eq-menu');
- const summary=make('summary','תפריט','eq-menu-toggle');
- const entry=make('button','הצעות מחיר','eq-menu-entry');
+ const entry=make('button','הצעות מחיר','button secondary');
  entry.id='ep-quote-entry';entry.type='button';
- menu.append(summary,entry);brand.before(railHeading);railHeading.append(brand,menu);
- menu.addEventListener('focusout',event=>{if(!menu.contains(event.relatedTarget))menu.open=false});
- menu.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&menu.open){event.stopPropagation();menu.open=false;summary.focus()}
- });
+ const actions=document.querySelector('.top-actions');
+ if(actions)actions.prepend(entry);else nav.before(entry);
  const panel=make('section',null,'eq-panel');panel.hidden=true;main.before(panel);
  let data=blank(),q=fresh(),loaded=false,busy=false,dirty=false,revision=null;
  const top=make('div',null,'eq-top'), title=make('h1','הצעות מחיר'), back=make('button','חזרה לחישובים','button secondary');
@@ -290,6 +283,6 @@ export function mountQuotes(access){
    button('הורדת PDF',()=>exportPdf(documentStatus,saveStatus)),button('שיתוף PDF',()=>exportPdf(documentStatus,saveStatus,true)),saveStatus,documentStatus);
  }
  function close(){panel.hidden=true;main.hidden=false}
- back.onclick=()=>{close();summary.focus()};nav.addEventListener('click',close);brand.addEventListener('click',close);
- entry.onclick=async()=>{menu.open=false;main.hidden=true;panel.hidden=false;back.focus();if(!loaded){message('טוען נתונים…');try{const row=await access.quotationData();data={...blank(),...(row?.data||{})};data.profile={...blank().profile,...data.profile};revision=row?.updated_at??null;loaded=true;message('נתונים אישיים נטענו')}catch{message('לא ניתן לטעון נתונים. התחבר לאינטרנט ונסה שוב.')}}render('quote')};
+ back.onclick=()=>{close();entry.focus()};nav.addEventListener('click',close);brand?.addEventListener('click',close);
+ entry.onclick=async()=>{main.hidden=true;panel.hidden=false;back.focus();if(!loaded){message('טוען נתונים…');try{const row=await access.quotationData();data={...blank(),...(row?.data||{})};data.profile={...blank().profile,...data.profile};revision=row?.updated_at??null;loaded=true;message('נתונים אישיים נטענו')}catch{message('לא ניתן לטעון נתונים. התחבר לאינטרנט ונסה שוב.')}}render('quote')};
 }
