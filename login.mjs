@@ -194,6 +194,55 @@ async function loadMembers() {
         };
         item.append(button);
       }
+      const controls = document.createElement('div');
+      controls.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
+      const form = document.createElement('form');
+      form.hidden = true;
+      const password = document.createElement('input');
+      password.type = 'password'; password.minLength = 12; password.required = true;
+      password.autocomplete = 'new-password'; password.placeholder = 'סיסמה חדשה (12 תווים לפחות)';
+      password.setAttribute('aria-label','סיסמה חדשה עבור '+member.email);
+      const submit = document.createElement('button');
+      submit.type = 'submit'; submit.className = 'button primary'; submit.textContent = 'שמירה';
+      const cancel = document.createElement('button');
+      cancel.type = 'button'; cancel.className = 'button secondary'; cancel.textContent = 'ביטול';
+      cancel.onclick = () => { form.reset(); form.hidden = true; };
+      form.append(password,submit,cancel);
+      const change = document.createElement('button');
+      change.type = 'button'; change.className = 'button secondary'; change.textContent = 'שינוי סיסמה';
+      change.onclick = () => { form.hidden = false; password.focus(); };
+      const reset = document.createElement('button');
+      reset.type = 'button'; reset.className = 'button secondary'; reset.textContent = 'איפוס סיסמה';
+      reset.onclick = async () => {
+        if (!confirm('לאפס את הסיסמה עבור '+member.email+'? הסיסמה הקיימת תוחלף.')) return;
+        reset.disabled = true;
+        try {
+          const result = await access.admin('reset-password',{id:member.id});
+          issued.querySelector('output').textContent = result.email+' / '+result.password;
+          issued.hidden = false;
+          await loadMembers();
+          adminStatus.textContent = result.stateWarning ? 'הסיסמה אופסה, אך עדכון מצב החשבון נכשל. נסה שוב.' : 'הסיסמה אופסה בהצלחה. העתק את הסיסמה הזמנית לפני סגירת החלון.';
+          if (member.id === currentMember.id) {
+            adminStatus.textContent += ' זהו החשבון שלך: העתק את הסיסמה הזמנית וצא כדי להתחבר מחדש.';
+          }
+        } catch { adminStatus.textContent = 'איפוס הסיסמה נכשל.'; }
+        finally { reset.disabled = false; }
+      };
+      form.onsubmit = async event => {
+        event.preventDefault();
+        if (!confirm('לשנות את הסיסמה עבור '+member.email+'?')) return;
+        submit.disabled = true;
+        try {
+          const result = await access.admin('change-password',{id:member.id,password:password.value});
+          form.reset(); form.hidden = true;
+          await loadMembers();
+          adminStatus.textContent = result.stateWarning ? 'הסיסמה השתנתה, אך עדכון מצב החשבון נכשל.' : 'הסיסמה שונתה בהצלחה.';
+          if (member.id === currentMember.id) adminStatus.textContent += ' בכניסה הבאה השתמש בסיסמה החדשה.';
+        } catch { adminStatus.textContent = 'שינוי הסיסמה נכשל. בדוק את דרישות הסיסמה.'; }
+        finally { submit.disabled = false; }
+      };
+      controls.append(change,reset);
+      item.append(controls,form);
       memberList.append(item);
     }
     adminStatus.textContent = '';
