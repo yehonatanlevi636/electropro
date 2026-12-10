@@ -79,5 +79,9 @@ export const dashboardStyles=`
     }
     @media(max-width:330px){.ep-home-grid{grid-template-columns:1fr}}
     @media(prefers-reduced-motion:reduce){.ep-home-card{transition:none}}
+    .ep-home-search{width:100%;box-sizing:border-box;min-height:48px;padding:12px 15px;border:1px solid #365765;border-radius:12px;background:#1b2d3c;color:#edf6fa;font:inherit}
+    .ep-home-search::placeholder{color:#a6bbc9}
+    .ep-home [hidden]{display:none!important}
+    .ep-home-search-empty{color:#b5ccda}
     @media print{.ep-home{display:none!important}}
   `;

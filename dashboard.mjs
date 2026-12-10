@@ -25,7 +25,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
     if(/פרויקט|שמור|היסטורי/.test(t))return 'גישה לעבודה ולנתונים הקיימים';
     return 'פתיחת סביבת העבודה';
   };
-  let signature='';
+  let signature='', searchTerm='';
   function render(){
     const view=main.querySelector(':scope > .view'), old=main.querySelector('#ep-home');
     const active=nav.querySelector('[aria-current="page"]');
@@ -61,13 +61,25 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
     }
     if(stats.childElementCount)welcome.append(stats);
     section.append(welcome);
+    const search=make('input','ep-home-search');search.type='search';search.placeholder='חיפוש כללי באפליקציה';search.setAttribute('aria-label',search.placeholder);search.value=searchTerm;
+    const empty=make('p','ep-home-search-empty','לא נמצאו תוצאות מתאימות');empty.hidden=true;
+    section.append(search,empty);
+    const entries=[];
+    const normalize=v=>String(v??'').toLocaleLowerCase('he');
+    function filter(){
+      searchTerm=search.value;const words=normalize(searchTerm).trim().split(/\s+/), active=!!searchTerm.trim();let count=0;
+      for(const item of entries){const show=(!item.searchOnly||active)&&words.every(word=>item.text.includes(word));item.node.hidden=!show;if(show)count++;}
+      for(const group of section.querySelectorAll('.ep-home-section'))group.hidden=![...group.querySelectorAll('.ep-home-card')].some(n=>!n.hidden);
+      empty.hidden=!active||count>0;
+    }
+    search.oninput=filter;
     welcome.querySelector('h1').id='ep-home-title';
     let grid;
     function group(title){
       const block=make('section','ep-home-section'),head=make('div','ep-home-header');head.append(make('h2',null,title));block.append(head);
       grid=make('div','ep-home-grid');block.append(grid);section.append(block);
     }
-    function card(title,detail,action,source){
+    function card(title,detail,action,source,searchOnly=false,keywords=''){
       const btn=make('button','ep-home-card');btn.type='button';
       const icon=make('span','ep-home-icon');icon.setAttribute('aria-hidden','true');
       const original=source?.querySelector('svg');
@@ -80,7 +92,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
       }
       const copy=make('span','ep-home-copy');copy.append(make('strong',null,title),make('small',null,detail));
       const arrow=make('span','ep-home-arrow','‹');arrow.setAttribute('aria-hidden','true');
-      btn.append(icon,copy,arrow);btn.addEventListener('click',action);grid.append(btn);
+      btn.append(icon,copy,arrow);btn.addEventListener('click',action);grid.append(btn);entries.push({node:btn,text:normalize([title,detail,keywords].join(' ')),searchOnly});
     }
     const routeTitles={'#circuits':['מעגלים','תכנון וניהול מעגלים'],'#voltage':['חישוב מפל מתח','בדיקת מפל מתח ובחירת כבל'],'#current':['מחשבון זרם','חישוב זרם עבודה'],'#breaker':['מבטח למעגל','בחירת הגנה ובדיקת התאמה'],'#reference':['טבלאות ונוסחאות','מידע הנדסי ונתוני ייחוס'],'#saved':['חישובים שמורים','מעגלים בפרויקט הפעיל'],'#report':['דוח פרויקט','הפקת דוח וייצוא']};
     const addRoute=(route)=>{
@@ -88,7 +100,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
       card(copy[0],copy[1],()=>{
         const target=[...nav.querySelectorAll('a[href],button')].find(n=>n.getAttribute('href')===route.getAttribute('href')&&label(n)===label(route));
         (target||route).click();
-      },route);
+      },route,false,{'#circuits':'כבלים חתך מוליך בחירת שטח חתך','#voltage':'מתח נפילת מתח כבל voltage drop','#current':'זרם אמפר הספק IB','#breaker':'מפסק מבטח מאמ״ת מאמט הגנות','#reference':'IP דרגות הגנה חוק חשמל טבלאות נוסחאות','#saved':'שמורים חישובים היסטוריה','#report':'PDF דוחות יצוא ייצוא'}[route.getAttribute('href')]||label(route));
     };
     const business=routes.filter(n=>n.getAttribute('href')==='#report');
     group('כלי תכנון וחישוב');
@@ -96,7 +108,13 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
     if(business.length||quote){
       group('ניהול עסק ומסמכים');
       for(const route of business)addRoute(route);
-      if(quote)card('הצעות מחיר','הצעות, מחירון ופרטי עסק',()=>element('ep-quote-entry')?.click());
+      if(quote){
+        card('הצעות מחיר','הצעות, מחירון ופרטי עסק',()=>element('ep-quote-entry')?.click());
+        const openTab=tab=>{const entry=element('ep-quote-entry');if(entry){entry.dataset.openTab=tab;entry.click();}};
+        card('מחירון אישי','חיפוש וניהול פריטי מחירון',()=>openTab('catalog'),null,true,'עבודות חומרים תעריפים');
+        card('היסטוריית הצעות מחיר','פתיחת הצעות שמורות לפי לקוח או מספר',()=>openTab('history'),null,true);
+        card('פרטי העסק','לוגו ופרטי עסק להצעות מחיר',()=>openTab('profile'),null,true);
+      }
     }
     const tools=make('div','ep-home-tools');
     const newProject=make('button','button secondary','+ פרויקט חדש');newProject.type='button';newProject.onclick=()=>element('new-project')?.click();
@@ -107,9 +125,9 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
       copy.append(make('strong',null,'ניהול האפליקציה'),make('small',null,'משתמשים והרשאות גישה'));
       const btn=make('button','button secondary','ניהול משתמשים');btn.type='button';
       btn.onclick=()=>{if(getMember()?.role==='admin'&&!adminButton.hidden)void openAdmin();};
-      block.append(copy,btn);section.append(block);
+      block.append(copy,btn);section.append(block);entries.push({node:block,text:normalize('ניהול האפליקציה משתמשים הרשאות גישה ניהול משתמשים'),searchOnly:false});
     }
-    view.prepend(section);
+    filter();view.prepend(section);
     if(!view.querySelector(':scope > .ep-home-overview')){
       const nodes=[...view.children].filter(n=>n.matches('.metrics,.grid-main'));
       if(nodes.length){

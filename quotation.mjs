@@ -36,6 +36,7 @@ const fresh=()=>({id:crypto.randomUUID(),number:'',date:today(),customer:'',phon
 const blank=()=>({profile:{name:'',person:'',licenseType:'',license:'',phone:'',email:'',address:'',taxId:'',type:'',vat:18,logo:''},quotes:[],catalog:[],nextQuoteNumber:1});
 const catalogOrder=new Intl.Collator('he',{numeric:true,ignorePunctuation:true});
 const catalogItems=items=>[...items].sort((a,b)=>catalogOrder.compare(a.name?.trim()||'\uffff',b.name?.trim()||'\uffff'));
+const matchesSearch=(value,query)=>query.trim().toLocaleLowerCase('he').split(/\s+/).every(word=>String(value??'').toLocaleLowerCase('he').includes(word));
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function mountQuotes(access){
@@ -64,6 +65,9 @@ export function mountQuotes(access){
   el.value=obj[key]??'';el.oninput=()=>{obj[key]=kind==='number'?(el.value===''?'':number(el.value)):el.value;
    if(obj===q||q.rows.includes(obj))quoteDirty=true;
    refreshTotals()};l.append(el);parent.append(l);return el;
+ }
+ function searchField(parent,placeholder,filter){
+  const input=make('input');input.type='search';input.className='eq-search';input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);input.oninput=filter;parent.append(input);return input;
  }
  function extra(parent,label){
   const details=make('details',null,'eq-extra');
@@ -262,6 +266,9 @@ export function mountQuotes(access){
   if(tab==='catalog'){
    const s=section('מחירון אישי'), list=make('div',null,'eq-catalog-list');
    const entries=new Map();
+   const search=searchField(s,'חיפוש במחירון האישי',()=>filter());
+   const empty=make('p','לא נמצאו פריטים תואמים');empty.hidden=true;
+   function filter(){let count=0;for(const [item,row] of entries){row.hidden=!matchesSearch(item.name,search.value);if(!row.hidden)count++;}empty.hidden=count>0||!search.value.trim();}
    function reorder(){
     for(const item of catalogItems(data.catalog))list.append(entries.get(item));
    }
@@ -271,20 +278,20 @@ export function mountQuotes(access){
     const title=row.querySelector('summary'), g=grid(row), name=field(g,'תיאור',item,'name');
     name.addEventListener('input',()=>{title.textContent=name.value.trim()||'פריט ללא תיאור'});
     row.addEventListener('toggle',()=>{
-     if(!row.open)reorder();
+     if(!row.open){reorder();filter();}
     });
     field(g,'יחידה',item,'unit','text',['יחידה','מטר','שעה','יום','קומפלט']);
     field(g,'מחיר מכירה',item,'price','number');field(g,'עלות פנימית',item,'cost','number');
     g.append(button('הסרה',()=>{
-     data.catalog.splice(data.catalog.indexOf(item),1);entries.delete(item);row.remove();
+     data.catalog.splice(data.catalog.indexOf(item),1);entries.delete(item);row.remove();filter();
     }));
     if(open){name.focus({preventScroll:true});name.scrollIntoView({block:'nearest'})}
    }
-   s.append(list);
-   catalogItems(data.catalog).forEach(item=>addItem(item));
+   s.append(list,empty);
+   catalogItems(data.catalog).forEach(item=>addItem(item));filter();
    s.append(button('+ פריט',()=>{
     const item={name:'',unit:'יחידה',price:'',cost:''};
-    data.catalog.push(item);addItem(item,true);
+    search.value='';data.catalog.push(item);addItem(item,true);filter();
    }),button('שמירת מחירון',()=>{
     reorder();void save({...data,catalog:catalogItems(data.catalog)});
    },'button primary'));return;
@@ -324,15 +331,23 @@ export function mountQuotes(access){
   const ref=make('bdi',serial(q.number)?'מספר הצעה: '+q.number:'המספר יוקצה בשמירה');ref.dataset.quoteNumber='1';options.append(ref);
   field(options,'סטטוס',q,'status','text',['טיוטה','נשלחה','אושרה','נדחתה']);
   const s=section('עבודות וחומרים'), list=make('div',null,'eq-items');
-  s.append(list);
+  const rows=new Map(), tools=make('div',null,'eq-row-tools');
+  const search=searchField(s,'חיפוש פריט בהצעה',()=>filterRows());
+  const empty=make('p','לא נמצאו פריטים תואמים');empty.hidden=true;
+  function filterRows(){let count=0;for(const [item,row] of rows){row.hidden=!matchesSearch(item.name,search.value);if(!row.hidden)count++;}empty.hidden=count>0||!search.value.trim();}
+  tools.append(button('צמצום הכל',()=>{for(const row of rows.values())row.open=false}),button('פתיחת הכל',()=>{for(const row of rows.values())if(!row.hidden)row.open=true}));
+  s.append(tools,list,empty);
   function addRow(r,focus=false){
-   const g=grid(list);g.classList.add('eq-item');
+   const row=extra(list,r.name?.trim()||'פריט ללא תיאור');row.classList.add('eq-quote-row');row.open=focus;rows.set(r,row);
+   const summary=row.querySelector('summary'), g=grid(row);g.classList.add('eq-item');
    const name=field(g,'תיאור פריט',r,'name');
+   name.addEventListener('input',()=>{summary.textContent=name.value.trim()||'פריט ללא תיאור'});
+   row.addEventListener('toggle',()=>{if(!row.open)filterRows()});
    field(g,'יחידה',r,'unit','text',['יחידה','מטר','שעה','יום','קומפלט']);
    field(g,'כמות',r,'qty','number');field(g,'מחיר ליחידה ₪',r,'price','number');
    field(extra(g,'עלות פנימית'),'עלות ליחידה ₪',r,'cost','number');
    const remove=button('הסרת פריט',()=>{
-    q.rows.splice(q.rows.indexOf(r),1);g.remove();quoteDirty=true;refreshTotals();
+    q.rows.splice(q.rows.indexOf(r),1);rows.delete(r);row.remove();quoteDirty=true;filterRows();refreshTotals();
    });
    g.append(remove);
    if(focus){
@@ -341,11 +356,13 @@ export function mountQuotes(access){
    }
   }
   q.rows.forEach(r=>addRow(r));
-  function insertRow(r){q.rows.push(r);quoteDirty=true;addRow(r,true);refreshTotals()}
+  function insertRow(r){search.value='';q.rows.push(r);quoteDirty=true;addRow(r,true);filterRows();refreshTotals()}
   s.append(button('+ פריט',()=>insertRow({name:'',unit:'יחידה',qty:1,price:'',cost:''})));
   if(data.catalog.length){
    const c=make('select');c.setAttribute('aria-label','הוספה מהמחירון האישי');c.append(new Option('בחר מהמחירון',''));
-   catalogItems(data.catalog.filter(r=>r.name?.trim())).forEach(r=>c.append(new Option(r.name,String(data.catalog.indexOf(r)))));
+   const pickerSearch=searchField(s,'חיפוש להוספה מהמחירון',()=>fillPicker());
+   function fillPicker(){c.replaceChildren(new Option('בחר מהמחירון',''));const found=catalogItems(data.catalog.filter(r=>r.name?.trim()&&matchesSearch(r.name,pickerSearch.value)));for(const r of found)c.append(new Option(r.name,String(data.catalog.indexOf(r))));if(!found.length)c.options[0].textContent='לא נמצאו פריטים';}
+   fillPicker();
    c.onchange=()=>{if(c.value!==''){const item=data.catalog[Number(c.value)];c.value='';insertRow({...item,qty:1})}};
    s.append(c);
   }
@@ -376,6 +393,6 @@ export function mountQuotes(access){
    if(!loading)loading=load().finally(()=>{loading=null});
    await loading;
   }
-  if(!panel.hidden)render(activeTab);
+  if(!panel.hidden){const target=entry.dataset.openTab;delete entry.dataset.openTab;render(['quote','history','profile','catalog'].includes(target)?target:activeTab);}
  };
 }
