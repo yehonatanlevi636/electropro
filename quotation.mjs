@@ -11,9 +11,27 @@ export function totals(q,p){
  const profit=complete?round(net-rows.reduce((a,r)=>a+number(r.qty)*number(r.cost),0)-number(q.expenses)):null;
  return {subtotal,net,vat,total:round(net+vat),profit};
 }
+// The UUID remains the primary key; the visible number is allocated only on successful workspace save.
+const MAX_QUOTE_NUMBER=999999999;
+const serial=v=>/^\d{1,9}$/.test(String(v??''))&&Number(v)>0?Number(v):0;
+export function nextQuotationNumber(workspace){
+ const highest=(workspace.quotes||[]).reduce((max,quote)=>Math.max(max,serial(quote.number)),0);
+ return Math.max(1,serial(workspace.nextQuoteNumber),highest+1);
+}
+export function allocateQuotationNumber(workspace,source){
+ const copy=structuredClone(source);
+ const saved=(workspace.quotes||[]).find(item=>item.id===copy.id);
+ if(saved&&serial(saved.number)){copy.number=saved.number;return {copy,nextQuoteNumber:nextQuotationNumber(workspace)};}
+ const n=nextQuotationNumber(workspace);
+ if(n>MAX_QUOTE_NUMBER)throw new RangeError('Quotation sequence exhausted');
+ const legacy=saved?.number||copy.number;
+ if(legacy&&!serial(legacy))copy.legacyNumber=copy.legacyNumber||legacy;
+ copy.number=String(n).padStart(4,'0');
+ return {copy,nextQuoteNumber:n+1};
+}
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem'}).format(new Date());
 const fresh=()=>({id:crypto.randomUUID(),number:'',date:today(),customer:'',phone:'',email:'',address:'',project:'',description:'',validity:'30',discount:0,vatMode:'include',expenses:0,terms:'',warranty:'',notes:'',exclusions:'',status:'טיוטה',rows:[]});
-const blank=()=>({profile:{name:'',person:'',licenseType:'',license:'',phone:'',email:'',address:'',taxId:'',type:'',vat:18,logo:''},quotes:[],catalog:[]});
+const blank=()=>({profile:{name:'',person:'',licenseType:'',license:'',phone:'',email:'',address:'',taxId:'',type:'',vat:18,logo:''},quotes:[],catalog:[],nextQuoteNumber:1});
 const catalogOrder=new Intl.Collator('he',{numeric:true,ignorePunctuation:true});
 const catalogItems=items=>[...items].sort((a,b)=>catalogOrder.compare(a.name?.trim()||'\uffff',b.name?.trim()||'\uffff'));
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
@@ -68,16 +86,13 @@ export function mountQuotes(access){
   if(!loaded||busy)return false;
   busy=true;body.inert=true;tabs.inert=true;message('שומר בענן…');
   try{revision=(await access.quotationData(candidate,revision)).updated_at;data=candidate;message('נשמר בחשבון שלך');return true}
-  catch(error){message(error.status===409?'מרחב העבודה עודכן במכשיר אחר. אפשר להפיק PDF מהטיוטה לפני טעינה מחדש של האפליקציה.':'השמירה לא הצליחה. הנתונים עדיין במסך; נסה שוב עם חיבור לאינטרנט.');return false}
+  catch(error){message(error.status===409?'מרחב העבודה עודכן במכשיר אחר. שמור את תוכן הטיוטה בצד, טען מחדש ונסה שוב כדי למנוע כפילות במספור.':'השמירה לא הצליחה. הנתונים עדיין במסך; נסה שוב עם חיבור לאינטרנט.');return false}
   finally{busy=false;body.inert=false;tabs.inert=false}
  }
  function hasPrice(r){return r.price!==''&&r.price!=null}
  function valid(p){
   return p.name?.trim()&&p.type&&q.customer?.trim()&&q.rows.length&&
    q.rows.every(r=>r.name?.trim()&&number(r.qty)>0&&hasPrice(r));
- }
- function assignNumber(){
-  if(!q.number)q.number='EP-'+today().slice(0,4)+'-'+q.id.replaceAll('-','').slice(0,16).toUpperCase();
  }
  function hasQuoteContent(){
   return Boolean(q.number||q.customer?.trim()||q.project?.trim()||q.description?.trim()||
@@ -86,37 +101,44 @@ export function mountQuotes(access){
  async function saveQuote(status){
   if(!hasQuoteContent()){
    if(status)status.textContent='הוסף שם לקוח, פרטי פרויקט או פריט כדי לשמור הצעה.';
-   return;
+   return false;
   }
   if(busy){
    if(status)status.textContent='שמירה אחרת מתבצעת. אפשר לנסות שוב בעוד רגע.';
-   return;
+   return false;
   }
   const source=q, p=source.business||data.profile, complete=valid(p);
-  assignNumber();
-  const copy=structuredClone(source);
+  let copy,nextQuoteNumber;
+  try{({copy,nextQuoteNumber}=allocateQuotationNumber(data,source));}
+  catch{if(status)status.textContent='לא ניתן להקצות מספר הצעה נוסף. פנה למנהל.';return false;}
   if(complete)copy.business=structuredClone(p);
   else copy.status='טיוטה';
   const quotes=[...data.quotes], index=quotes.findIndex(v=>v.id===copy.id);
   if(status)status.textContent='שומר בהיסטוריה…';
   if(index<0)quotes.unshift(copy);else quotes[index]=copy;
-  if(await save({...data,quotes})){
+  if(await save({...data,quotes,nextQuoteNumber})){
    if(source===q){
     if(copy.business)q.business=copy.business;
+    q.number=copy.number;
+    if(copy.legacyNumber)q.legacyNumber=copy.legacyNumber;
+    const ref=panel.querySelector('[data-quote-number]');
+    if(ref)ref.textContent='מספר הצעה: '+q.number;
     q.status=copy.status;
     quoteDirty=false;
    }
-   if(status)status.textContent=complete?'ההצעה נשמרה בהיסטוריה.':'הטיוטה נשמרה בהיסטוריה.';
-  }else if(status)status.textContent='ההצעה עדיין במסך. '+notice.textContent;
+   if(status)status.textContent=(complete?'ההצעה נשמרה בהיסטוריה.':'הטיוטה נשמרה בהיסטוריה.')+' מספר '+copy.number;
+   return true;
+  }
+  if(status)status.textContent='ההצעה עדיין במסך. '+notice.textContent;
+  return false;
  }
  function refreshTotals(){const e=panel.querySelector('.eq-totals');if(!e)return;const t=totals(q,q.business||data.profile);e.textContent='לפני הנחה: '+money(t.subtotal)+' | לפני מע״מ: '+money(t.net)+(q.vatMode==='exclude'&&(q.business||data.profile).type!=='עוסק פטור'?' | סה״כ לא כולל מע״מ: '+money(t.total):' | מע״מ: '+money(t.vat)+' | לתשלום: '+money(t.total))+(t.profit===null?' | רווח: טרם הושלמו עלויות':' | רווח פנימי: '+money(t.profit))}
  function customerDocument(){
   const p=q.business||data.profile, complete=valid(p);
-  if(hasQuoteContent())assignNumber();
   const t=totals(q,p), discount=Math.min(100,number(q.discount)), excludeVat=q.vatMode==='exclude'&&p.type!=='עוסק פטור';
   const date=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('.'):value;
   return {
-   title:'הצעת מחיר', reference:q.number, draft:!complete,
+   title:'הצעת מחיר', reference:serial(q.number)?q.number:'', draft:!complete,
    company:p.name||'פרטי עסק טרם הושלמו', logo:safeLogo(p),
    contact:[['בעל העסק',p.person],['סוג רישיון',p.licenseType],['מספר רישיון',p.license],['מספר עוסק / ח.פ.',p.taxId],['סוג עוסק',p.type],['טלפון',p.phone],['דוא״ל',p.email],['כתובת',p.address]].filter(([,v])=>String(v??'').trim()).map(([k,v])=>k+': '+v).join('\n'),
    dates:'תאריך '+date(q.date)+'  ·  תוקף '+q.validity+' ימים',
@@ -140,16 +162,14 @@ export function mountQuotes(access){
  previewDialog.dir='rtl';previewDialog.setAttribute('aria-label','תצוגה מקדימה של הצעת מחיר');
  const previewPaper=make('article',null,'eq-print-paper');
  const previewActions=make('div',null,'eq-print-actions');
- previewActions.append(button('הדפסה / שמירה כ־PDF',()=>{
-  if(hasQuoteContent())void saveQuote(activeSaveStatus);
-  window.print();
- },'button primary'),
+ previewActions.append(button('הדפסה / שמירה כ־PDF',()=>window.print(),'button primary'),
   button('סגירה',()=>previewDialog.close()));
  previewDialog.append(previewActions,previewPaper);
  previewDialog.addEventListener('close',()=>document.body.classList.remove('eq-print-open'));
  document.body.append(previewDialog);
 
- function preview(){
+ async function preview(){
+  if(!await saveQuote(activeSaveStatus))return;
   const model=customerDocument();
   const rows=model.rows.map(row=>'<tr>'+row.map(value=>'<td>'+escape(value)+'</td>').join('')+'</tr>').join('');
   const conditions=model.conditions.map(([title,value])=>'<section><h3>'+escape(title)+'</h3><p>'+escape(value)+'</p></section>').join('');
@@ -172,11 +192,12 @@ export function mountQuotes(access){
  let exporting=false;
  async function exportPdf(status,saveStatus,share=false){
   if(exporting)return;
-  const model=customerDocument(), snapshot=JSON.stringify(model);
-  if(hasQuoteContent())void saveQuote(saveStatus);
   exporting=true;
-  status.replaceChildren('מכין PDF…');
+  status.replaceChildren('שומר מספר הצעה…');
   try{
+   if(!await saveQuote(saveStatus)){status.replaceChildren('לא ניתן להפיק PDF לפני שמירת ההצעה.');return;}
+   const model=customerDocument(), snapshot=JSON.stringify(model);
+   status.replaceChildren('מכין PDF…');
    if(prepared?.snapshot!==snapshot){
     const clean=v=>String(v??'').normalize('NFC').replace(/[^\p{L}\p{N} _.-]/gu,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/g,'').slice(0,65);
     const name=['הצעת מחיר',clean(q.customer),clean(q.number),model.draft?'טיוטה':''].filter(Boolean).join(' - ');
@@ -223,7 +244,18 @@ export function mountQuotes(access){
    const logos=extra(s,'לוגו ומיתוג');
    if(safeLogo(p)){const img=make('img',null,'eq-logo');img.alt='לוגו העסק';img.src=safeLogo(p);logos.append(img,button('הסרת לוגו',()=>{p.logo='';render(tab)}))}
    const upload=make('input');upload.type='file';upload.accept='image/png,image/jpeg,image/webp';upload.setAttribute('aria-label','בחירת לוגו');upload.onchange=()=>addLogo(upload.files[0],p,tab);logos.append(upload);
-   field(g,'סוג עוסק',p,'type','text',['','עוסק פטור','עוסק מורשה','חברה']);field(g,'מע״מ באחוזים',p,'vat','number');s.append(button('שמירת פרטי העסק',()=>save(),'button primary'));return;
+   field(g,'סוג עוסק',p,'type','text',['','עוסק פטור','עוסק מורשה','חברה']);field(g,'מע״מ באחוזים',p,'vat','number');
+   const numbering=section('מספור הצעות מחיר');
+   const next=nextQuotationNumber(data);
+   const label=make('label','מספר ההצעה הבאה','eq-field'), input=make('input');
+   input.type='number';input.min=String(next);input.max=String(MAX_QUOTE_NUMBER);input.step='1';input.value=String(next);input.inputMode='numeric';
+   label.append(input);numbering.append(label,make('p','בחר מספר התחלתי. כל הצעה חדשה שנשמרת תקבל את המספר הבא אוטומטית. ניתן להגדיל את המספר, אך לא לחזור אחורה.'));
+   const saveProfile=async()=>{
+    const raw=input.value.trim(),n=serial(raw);
+    if(!n||n<nextQuotationNumber(data)){message('יש לבחור מספר שלם בין '+nextQuotationNumber(data)+' ל־'+MAX_QUOTE_NUMBER+'.');return;}
+    if(await save({...data,nextQuoteNumber:n}))render('profile');
+   };
+   numbering.append(button('שמירת פרטי העסק והמספור',saveProfile,'button primary'));return;
   }
   if(tab==='catalog'){
    const s=section('מחירון אישי'), list=make('div',null,'eq-catalog-list');
@@ -262,15 +294,15 @@ export function mountQuotes(access){
    function filter(){
     results.replaceChildren();
     const term=search.value.trim().toLowerCase();
-    const found=data.quotes.filter(r=>[r.customer,r.project,r.number].some(value=>String(value??'').toLowerCase().includes(term)));
+    const found=data.quotes.filter(r=>[r.customer,r.project,r.number,r.legacyNumber].some(value=>String(value??'').toLowerCase().includes(term)));
     if(!found.length&&term)results.append(make('p','לא נמצאו הצעות תואמות'));
     for(const r of found){
      const item=make('article',null,'eq-history-item'), summary=make('div');
-     summary.append(make('strong',r.customer||r.project||'טיוטה'),make('small',[r.number,r.status,money(totals(r,r.business||data.profile).total)].filter(Boolean).join(' · ')));
+     summary.append(make('strong',r.customer||r.project||'טיוטה'),make('small',[serial(r.number)?r.number:'מספור ישן',r.status,money(totals(r,r.business||data.profile).total)].filter(Boolean).join(' · ')));
      const controls=make('div',null,'eq-controls');
      controls.append(button('פתיחה',()=>replaceQuote(structuredClone(r))),button('שכפול',()=>{
       const copy={...structuredClone(r),id:crypto.randomUUID(),number:'',date:today(),status:'טיוטה'};
-      delete copy.business;
+      delete copy.business;delete copy.legacyNumber;
       replaceQuote(copy,true);
      }));
      item.append(summary,controls);results.append(item);
@@ -287,7 +319,7 @@ export function mountQuotes(access){
   for(const [label,key,type] of [['טלפון','phone','tel'],['דוא״ל','email','email'],['כתובת ביצוע','address'],['תאריך','date','date'],['תוקף בימים','validity','number']]){
    field(options,label,q,key,type);
   }
-  if(q.number){const ref=make('bdi',q.number);options.append(ref)}
+  const ref=make('bdi',serial(q.number)?'מספר הצעה: '+q.number:'המספר יוקצה בשמירה');ref.dataset.quoteNumber='1';options.append(ref);
   field(options,'סטטוס',q,'status','text',['טיוטה','נשלחה','אושרה','נדחתה']);
   const s=section('עבודות וחומרים'), list=make('div',null,'eq-items');
   s.append(list);

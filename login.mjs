@@ -69,7 +69,7 @@ async function start(member, offline = false) {
   adminButton.hidden = member.role !== 'admin';
   mountDashboard();
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.2';
+  releaseLabel.textContent='גרסה 2.4.3';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
