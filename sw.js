@@ -1,9 +1,9 @@
-const version = 'v2.4.7-catalog-recovery-20261210';
+const version = 'v2.4.9-usage-analytics-20261210';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
-  './', './index.html', './style.css', './login.css?v=247', './login.mjs?v=247', './access-client.mjs',
+  './', './index.html', './style.css', './login.css?v=249', './login.mjs?v=249', './access-client.mjs', './admin-utils.mjs', './activity-client.mjs', './usage-client.mjs', './usage-report.mjs',
   './dashboard.mjs', './dashboard-styles.mjs', './engineering-routes.mjs', './ip-reference.mjs',
   './quotation.mjs', './quotation-pdf.mjs', './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];

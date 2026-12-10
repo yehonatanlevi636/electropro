@@ -1,4 +1,8 @@
 import settings from './auth-config.mjs';
+import {memberName,selectMembers,membersCsv,neverSignedIn} from './admin-utils.mjs';
+import {createActivityTracker} from './activity-client.mjs';
+import {createUsageTracker,calculationMetrics} from './usage-client.mjs';
+import {mountUsageReport} from './usage-report.mjs';
 import { mountQuotes } from './quotation.mjs';
 import { adaptEngineeringRoutes } from './engineering-routes.mjs';
 import { mountIpReference } from './ip-reference.mjs';
@@ -14,7 +18,18 @@ const adminButton = element('access-admin'), memberList = element('access-member
 const updateButton = element('access-update');
 const issued = element('access-issued'), createForm = element('access-create');
 const cached = 'caches' in globalThis ? runtimeStore(caches, new URL('./',location.href).href) : null;
-let access;
+let access, activityTracker,usageTracker,usageReport;
+let referenceRoute=false,calcTimer,calcEvents=new Set();
+const track=(...events)=>usageTracker?.record(currentMember?.id,events);
+function queueCalculation(result){
+  if(!running||!currentMember)return;
+  for(const key of calculationMetrics(result))calcEvents.add(key);
+  clearTimeout(calcTimer);calcTimer=setTimeout(flushCalculation,1500);
+}
+function flushCalculation(){clearTimeout(calcTimer);if(calcEvents.size)track(...calcEvents);calcEvents.clear();}
+function trackReference(){const next=location.hash.split('/')[0]==='#reference';if(next&&!referenceRoute)track('reference');referenceRoute=next;}
+let memberRows=[];
+const adminFilters=element('access-admin-filters');
 let running = false;
 let validating = false;
 let currentMember;
@@ -59,12 +74,17 @@ async function start(member, offline = false) {
   }
   history.replaceState(history.state,'','#dashboard');
   globalThis.electroProWorkspace = { id:member.id,migrateLocal:!offline && member.role === 'admin' };
+  globalThis.electroProRecordCalculation=queueCalculation;
+  globalThis.electroProRecordPdfRequest=()=>track('pdf');
   const url = URL.createObjectURL(new Blob([adaptEngineeringRoutes(source)],{type:'text/javascript'}));
   try { await import(url); } finally { URL.revokeObjectURL(url); }
   currentMember = member;
-  mountQuotes(access);
+  mountQuotes(access,track);
   mountIpReference();
   running = true;
+  activityTracker.record(member.id,{force:true});
+  track('opens',...(offline?['offline_opens']:[]));
+  if(!offline){void activityTracker.sync(member.id);void usageTracker.sync(member.id);}
   workspace.inert = false;
   workspace.hidden = false;
   gate.hidden = true;
@@ -72,7 +92,7 @@ async function start(member, offline = false) {
   adminButton.hidden = member.role !== 'admin';
   mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin});
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.7';
+  releaseLabel.textContent='גרסה 2.4.9';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
@@ -113,10 +133,15 @@ async function verifyActive() {
       if (currentMember.needs_password) { location.reload(); return; }
       adminButton.hidden = currentMember.role !== 'admin';
       if (adminButton.hidden && adminDialog.open) adminDialog.close();
+      activityTracker.record(currentMember.id);
+      void activityTracker.sync(currentMember.id);
+      track();void usageTracker.sync(currentMember.id);
     } else if (!access.offlineMember()) {
       workspace.hidden = true;
       workspace.inert = true;
       location.reload();
+    } else {
+      activityTracker.record(currentMember?.id);track();
     }
   } catch (error) {
     if (error.status === 401 || error.status === 403) {
@@ -128,6 +153,8 @@ async function verifyActive() {
       workspace.hidden = true;
       workspace.inert = true;
       location.reload();
+    } else {
+      activityTracker.record(currentMember?.id);track();
     }
   } finally {
     validating = false;
@@ -135,6 +162,8 @@ async function verifyActive() {
 }
 
 async function endSession() {
+  flushCalculation();
+  if(navigator.onLine&&currentMember)void usageTracker.sync(currentMember.id,{force:true});
   workspace.hidden = true;
   workspace.inert = true;
   if (adminDialog.open) adminDialog.close();
@@ -179,20 +208,26 @@ passwordForm.addEventListener('submit',async event=>{
   }
 });
 
-async function loadMembers() {
-  createForm.hidden = true;
-  if (!navigator.onLine) {
-    memberList.replaceChildren();
-    adminStatus.textContent = 'כדי לנהל משתמשים, התחבר לאינטרנט.';
-    return;
-  }
-  adminStatus.textContent = 'טוען חשבונות…';
-  const signedInAt = new Intl.DateTimeFormat('he-IL',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Jerusalem'});
-  try {
-    const {members} = await access.admin('list');
-    if (!adminDialog.open) return;
-    memberList.replaceChildren();
-    for (const member of members) {
+const signedInAt = new Intl.DateTimeFormat('he-IL',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Jerusalem'});
+function formattedDate(value){
+  const d=new Date(value);
+  return value&&Number.isFinite(d.getTime())?signedInAt.format(d):'לא זמין';
+}
+function visibleMembers(){
+  return selectMembers(memberRows,{
+    query:element('access-member-search').value,
+    status:element('access-member-status').value,
+    activity:element('access-member-activity').value,
+    sort:element('access-member-sort').value
+  });
+}
+function renderMembers(){
+  memberList.replaceChildren();
+  if(!adminDialog.open||currentMember?.role!=='admin'||!navigator.onLine)return;
+  const members=visibleMembers();
+  element('access-member-count').textContent=members.length+' מתוך '+memberRows.length+' משתמשים';
+  element('access-member-export').disabled=!members.length;
+  for (const member of members) {
       const item = document.createElement('li'), label = document.createElement('span');
       const state = !member.active ? 'חסום' : member.needs_password ? 'נדרשת החלפת סיסמה' : 'פעיל';
       const details = document.createElement('div');
@@ -205,6 +240,9 @@ async function loadMembers() {
       badge.dataset.state = !member.active ? 'inactive' : member.needs_password ? 'pending' : 'active';
       badge.textContent = member.role === 'admin' ? 'מנהל · '+state : state;
       label.className = 'admin-member-identity';
+      const name=document.createElement('strong');
+      name.dir='auto';name.textContent=memberName(member);
+      if(name.textContent)label.append(name);
       label.append(email,badge);
       if (Object.hasOwn(member,'last_sign_in_at')) {
         const activity = document.createElement('small');
@@ -214,11 +252,53 @@ async function loadMembers() {
           'כניסה אחרונה · '+signedInAt.format(date) : 'טרם נרשמה כניסה';
         details.append(activity);
       }
+      if(!Object.hasOwn(member,'last_sign_in_at')){
+        const activity=document.createElement('small');activity.className='admin-activity';
+        activity.textContent='התחברות אחרונה · הנתון אינו זמין כרגע';details.append(activity);
+      }
+      for(const [caption,value] of [
+        ['הצטרפות',member.created_at],
+        ['פעילות אחרונה מדווחת',member.last_activity_at],
+        ['סנכרון אחרון',member.last_synced_at]
+      ]){
+        const line=document.createElement('small');line.className='admin-activity';
+        line.textContent=caption+' · '+formattedDate(value);details.append(line);
+      }
       details.prepend(label);
       item.append(details);
       const controls = document.createElement('div');
       controls.className = 'admin-member-actions';
+      let editForm;
       if (member.role === 'member') {
+        editForm=document.createElement('form');
+        editForm.className='admin-member-password admin-member-edit';
+        editForm.hidden=true;
+        const makeField=(caption,name,type,value,maxLength)=>{
+          const label=document.createElement('label'),input=document.createElement('input');
+          label.textContent=caption;input.name=name;input.type=type;input.value=value||'';
+          input.required=true;input.maxLength=maxLength;input.autocomplete='off';
+          if(type==='email')input.dir='ltr';else input.dir='auto';
+          label.append(input);editForm.append(label);return input;
+        };
+        const first=makeField('שם פרטי','firstName','text',member.first_name,80);
+        makeField('שם משפחה','lastName','text',member.last_name,80);
+        makeField('דוא״ל לכניסה','email','email',member.email,254);
+        const save=document.createElement('button');save.type='submit';save.className='button primary';save.textContent='שמירת פרטים';
+        const cancelEdit=document.createElement('button');cancelEdit.type='button';cancelEdit.className='button secondary';cancelEdit.textContent='ביטול';
+        const edit=document.createElement('button');edit.type='button';edit.className='button secondary';edit.textContent='עריכת פרטים';
+        edit.onclick=()=>{editForm.hidden=false;first.focus();};
+        cancelEdit.onclick=()=>{editForm.reset();editForm.hidden=true;edit.focus();};
+        editForm.append(save,cancelEdit);
+        editForm.onsubmit=async event=>{
+          event.preventDefault();
+          const data=Object.fromEntries(new FormData(editForm));
+          if(data.email.trim().toLowerCase()!==member.email.toLowerCase()&&!confirm('לשנות את כתובת הכניסה עבור '+member.email+'?'))return;
+          save.disabled=true;
+          try{await access.admin('edit-member',{id:member.id,...data});await loadMembers();adminStatus.textContent='פרטי המשתמש עודכנו.';}
+          catch{adminStatus.textContent='עדכון הפרטים נכשל. בדוק את השם ואת כתובת המייל.';}
+          finally{save.disabled=false;}
+        };
+        controls.append(edit);
         const button = document.createElement('button');
         button.className = 'button secondary';
         button.textContent = member.active ? 'חסימת גישה' : 'הפעלת גישה';
@@ -278,14 +358,38 @@ async function loadMembers() {
       };
       controls.append(change,reset);
       item.append(controls,form);
+      if(editForm)item.append(editForm);
       memberList.append(item);
-    }
-    adminStatus.textContent = '';
-    createForm.hidden = false;
-  } catch {
-    adminStatus.textContent = 'לא ניתן לטעון את החשבונות. בדוק את החיבור ואת הרשאת המנהל.';
+  }
+  if(!members.length){
+    const empty=document.createElement('li');empty.textContent='לא נמצאו משתמשים מתאימים.';memberList.append(empty);
   }
 }
+let loadGeneration=0;
+async function loadMembers(){
+  const attempt=++loadGeneration;
+  createForm.hidden=true;adminFilters.hidden=true;memberRows=[];memberList.replaceChildren();
+  if(currentMember?.role!=='admin'||!adminDialog.open)return;
+  if(!navigator.onLine){adminStatus.textContent='כדי לנהל משתמשים, התחבר לאינטרנט.';return;}
+  adminStatus.textContent='טוען חשבונות…';
+  try{
+    const {members}=await access.admin('list');
+    if(attempt!==loadGeneration||!adminDialog.open||currentMember?.role!=='admin')return;
+    if(!Array.isArray(members))throw new Error('members');
+    memberRows=members;adminFilters.hidden=false;createForm.hidden=false;renderMembers();adminStatus.textContent='';
+  }catch{
+    if(attempt===loadGeneration)adminStatus.textContent='לא ניתן לטעון את החשבונות. בדוק את החיבור ואת הרשאת המנהל.';
+  }
+}
+element('access-member-search').addEventListener('input',renderMembers);
+for(const id of ['access-member-status','access-member-activity','access-member-sort'])element(id).addEventListener('change',renderMembers);
+element('access-member-export').onclick=()=>{
+  if(currentMember?.role!=='admin'||!adminDialog.open||!navigator.onLine)return;
+  const rows=visibleMembers();if(!rows.length)return;
+  const url=URL.createObjectURL(new Blob([membersCsv(rows)],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='ElectroPro-users-'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 
 function showTemporaryPassword(account) {
   issued.querySelector('output').textContent = account.email+' / '+account.password;
@@ -300,12 +404,14 @@ async function openAdmin() {
   if (currentMember?.role !== 'admin') return;
   if (!adminDialog.open) adminDialog.showModal();
   await loadMembers();
+  if(currentMember?.role==='admin'&&adminDialog.open)void usageReport.load();
 }
 adminButton.onclick = () => void openAdmin();
 element('access-admin-close').onclick = () => adminDialog.close();
 adminDialog.addEventListener('close',()=>{
   issued.querySelector('output').textContent = '';inviteText='';element('access-copy-status').textContent='';
   issued.hidden = true;
+  ++loadGeneration;memberRows=[];adminFilters.hidden=true;
   memberList.replaceChildren();
   createForm.reset();
 });
@@ -315,7 +421,7 @@ createForm.addEventListener('submit',async event=>{
   if (action.disabled) return;
   action.disabled = true;
   try {
-    const account = await access.admin('create',{email:new FormData(createForm).get('email')});
+    const account = await access.admin('create',Object.fromEntries(new FormData(createForm)));
     if (adminDialog.open) {
       showTemporaryPassword(account);
       createForm.reset();
@@ -347,14 +453,24 @@ if ('serviceWorker' in navigator) {
 }
 try {
   access = createAccess(settings);
+  activityTracker=createActivityTracker(access);
+  usageTracker=createUsageTracker(access);
+  usageReport=mountUsageReport({access,root:element('access-usage-report'),isAdmin:()=>currentMember?.role==='admin'&&!currentMember.needs_password,dialog:adminDialog,getMembers:()=>memberRows});
+  addEventListener('hashchange',trackReference);
+  addEventListener('pagehide',flushCalculation);
+  let hiddenAt=0;
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){flushCalculation();hiddenAt=Date.now();}else if(running&&hiddenAt&&Date.now()-hiddenAt>=300000){track('opens',...(!navigator.onLine?['offline_opens']:[]));hiddenAt=0;}});
+  addEventListener('error',()=>{if(running)track('errors_runtime');});
+  addEventListener('unhandledrejection',()=>{if(running)track('errors_runtime');});
   document.addEventListener('visibilitychange',verifyActive);
   addEventListener('online',async ()=>{
     if (running) {
       await verifyActive();
+      if(currentMember?.active&&!currentMember.needs_password){void activityTracker.sync(currentMember.id,{force:true});void usageTracker.sync(currentMember.id,{force:true});}
       if (adminDialog.open && currentMember?.role === 'admin') await loadMembers();
     } else if (access.session() && !retry.hidden) void resume();
   });
-  addEventListener('offline',()=>{ if (adminDialog.open) void loadMembers(); });
+  addEventListener('offline',()=>{ if (adminDialog.open){void loadMembers();usageReport.clear();} });
   setInterval(verifyActive,120000);
   void resume();
 } catch {

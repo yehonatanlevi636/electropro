@@ -10,7 +10,7 @@
   <link rel="icon" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./login.css?v=247">
+  <link rel="stylesheet" href="./login.css?v=249">
   <title>ElectroPro | תכנון מעגלי חשמל</title>
 </head>
 <body>
@@ -20,6 +20,7 @@
       <p class="access-kicker" dir="ltr">ENGINEERING WORKSPACE</p><h1 id="access-title">ברוכים הבאים</h1><p class="access-intro">תכנון חשמל וניהול עסקי בסביבת עבודה אחת</p>
       <p id="access-status" aria-live="polite">בודק גישה…</p>
       <form id="access-login" hidden>
+        <p class="access-contact-note">לצורך ניהול החשבון נשמרים מועד הכניסה והפעילות האחרונה וכן מוני שימוש חודשיים (פתיחות, חישובים, הצעות, דוחות וטבלאות) ומספר תקלות לפי סוג. בשימוש ללא אינטרנט המונים נשמרים במכשיר ומועברים בחיבור הבא. תוכן חישובים, לקוחות, סכומים ופרטי הצעות מחיר אינם נכללים בסטטיסטיקות.</p>
         <label>כתובת דוא״ל<input required type="email" name="email" autocomplete="username" dir="ltr" placeholder="name@example.com" maxlength="254"></label>
         <label>סיסמה<input required type="password" name="password" autocomplete="current-password" dir="ltr" placeholder="הזן סיסמה"></label>
         <button class="button primary" type="submit">כניסה למערכת</button><button class="access-link" type="button" id="access-help">שכחתי סיסמה / אין לי חשבון</button><p id="access-help-text" hidden>פתיחת חשבון ואיפוס סיסמה מתבצעים דרך מנהל האפליקציה בלבד. פנה אליו בערוץ שבו קיבלת את ההזמנה.</p>
@@ -51,6 +52,8 @@
   <dialog id="access-admin-dialog" dir="rtl" aria-label="ניהול משתמשים">
     <div class="access-admin-head"><h2>ניהול משתמשים</h2><button class="button" type="button" id="access-admin-close">סגירה</button></div>
     <form id="access-create" hidden>
+      <label>שם פרטי<input required type="text" name="firstName" dir="auto" autocomplete="off" maxlength="80"></label>
+      <label>שם משפחה<input required type="text" name="lastName" dir="auto" autocomplete="off" maxlength="80"></label>
       <label>דוא״ל לכניסה<input required type="email" name="email" dir="ltr" autocomplete="off" maxlength="254"></label>
       <button class="button primary" type="submit">פתיחת חשבון</button>
     </form>
@@ -59,11 +62,21 @@
       <output dir="ltr"></output><button id="access-copy-invite" class="button secondary" type="button">העתקת הודעת הזמנה</button><p id="access-copy-status" role="status"></p>
     </div>
     <p id="access-admin-status" role="status"></p>
+    <section id="access-admin-filters" hidden aria-label="חיפוש וסינון משתמשים">
+      <label>חיפוש לפי שם או מייל<input type="search" id="access-member-search" autocomplete="off" placeholder="הקלד שם או כתובת דוא״ל"></label>
+      <label>סטטוס<select id="access-member-status"><option value="all">הכול</option><option value="active">פעיל</option><option value="pending">נדרשת החלפת סיסמה</option><option value="blocked">חסום</option></select></label>
+      <label>פעילות<select id="access-member-activity"><option value="all">הכול</option><option value="never">טרם התחברו</option><option value="7">לא פעילים 7 ימים</option><option value="30">לא פעילים 30 ימים</option><option value="90">לא פעילים 90 ימים</option></select></label>
+      <label>מיון<select id="access-member-sort"><option value="created">הצטרפות (חדש לישן)</option><option value="name">שם</option><option value="email">דוא״ל</option><option value="signin">התחברות אחרונה</option><option value="activity">פעילות אחרונה</option><option value="status">סטטוס</option></select></label>
+      <p id="access-member-count" role="status"></p>
+      <button class="button secondary" id="access-member-export" type="button">ייצוא התוצאות לאקסל (CSV)</button>
+      <small>הפעילות מבוססת על דיווח אחרון שהתקבל; מידע ממכשיר מנותק עשוי להתעדכן באיחור.</small>
+    </section>
     <ul id="access-members"></ul>
+    <section id="access-usage-report" aria-label="סטטיסטיקות שימוש ואחסון"></section>
   </dialog>
   <input id="import" type="file" accept=".json,application/json" hidden>
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript>יש להפעיל JavaScript כדי להשתמש באפליקציה.</noscript>
-  <script type="module" src="./login.mjs?v=247"></script>
+  <script type="module" src="./login.mjs?v=249"></script>
 </body>
 </html>
