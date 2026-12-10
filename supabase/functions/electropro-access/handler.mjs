@@ -2,6 +2,23 @@ const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const fields = 'id,email,role,active,needs_password,created_at,first_name,last_name,last_activity_at,last_synced_at';
 const members = '/rest/v1/electropro_members';
+const usageMetrics = new Set(['opens','offline_opens','voltage','section','breaker','quotes','pdf','reference','errors_runtime','errors_sync','errors_pdf']);
+const monthPattern=/^(20\d{2})-(0[1-9]|1[0-2])$/;
+const currentMonth=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month;};
+function validUsage(rows){
+ if(!Array.isArray(rows)||!rows.length||rows.length>12)return false;
+ const seen=new Set();
+ for(const row of rows){
+   if(!row||typeof row.month!=='string'||!monthPattern.test(row.month)||row.month>currentMonth()||seen.has(row.month)||!Number.isInteger(row.days)||row.days<1||row.days>2147483647)return false;
+   seen.add(row.month);
+   const [year,month]=row.month.split('-').map(Number);const days=new Date(Date.UTC(year,month,0)).getUTCDate();
+   if(row.days>2**days-1||!row.counts||typeof row.counts!=='object'||Array.isArray(row.counts))return false;
+   for(const [key,value] of Object.entries(row.counts))if(!usageMetrics.has(key)||!Number.isInteger(value)||value<0||value>1000000)return false;
+   if((row.counts.offline_opens||0)>(row.counts.opens||0))return false;
+ }
+ return true;
+}
+
 function cleanName(value){
   if(typeof value!=='string')return null;
   const clean=value.normalize('NFC').trim();
@@ -93,6 +110,13 @@ export async function handleAccess(request, config, requestBackend = fetch) {
       return respond({ok:true});
     }
 
+    if(input?.action==='sync-usage'){
+      if(member.needs_password)return respond({error:'password-state'},403);
+      if(typeof input.source!=='string'||!uuid.test(input.source)||!validUsage(input.rows))return respond({error:'usage-input'},400);
+      const result=await backend('/rest/v1/rpc/electropro_record_usage',{method:'POST',body:{p_user:actor,p_source:input.source,p_rows:input.rows}});
+      if(!result.ok)return respond({error:'provider'},502);
+      return respond({ok:true});
+    }
     if(input?.action==='sync-activity'){
       if(member.needs_password)return respond({error:'password-state'},403);
       const raw=input.activityAt,now=Date.now();
@@ -108,6 +132,13 @@ export async function handleAccess(request, config, requestBackend = fetch) {
       return respond({ok:true});
     }
     if (member.role !== 'admin' || member.needs_password) return respond({error:'admin'},403);
+    if(input?.action==='usage-report'){
+      const month=input.month;
+      if(typeof month!=='string'||!monthPattern.test(month)||month>currentMonth())return respond({error:'month'},400);
+      const result=await backend('/rest/v1/rpc/electropro_usage_report',{method:'POST',body:{p_month:month}});
+      if(!result.ok)return respond({error:'provider'},502);
+      return respond(await result.json());
+    }
     if (input?.action === 'list') {
       const result = await backend(members+'?select='+fields+'&order=created_at.desc');
       if (!result.ok) return respond({error:'provider'},502);

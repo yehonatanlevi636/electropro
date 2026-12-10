@@ -20,6 +20,8 @@ export function adaptEngineeringRoutes(source){
  for(const suffix of ['item.id','action.dataset.id','duplicate.id'])patch('move("circuits/" + '+suffix+');','move(epCircuitPage() + "/" + '+suffix+');');
  patch('move("circuits");','move(epCircuitPage());');
  patch('${icon(key2)}<span>${label}</span>','${icon(({voltage:"current",breaker:"circuits",saved:"report"})[key2]||key2)}<span>${label}</span>');
+ // The protected engine stays unchanged; observe only a committed evaluation result.
+ patch('    const r = evaluate(c);\n    if (c.rating', '    const r = evaluate(c);\n    try { globalThis.electroProRecordCalculation?.(r); } catch {}\n    if (c.rating');
  return next;
  }catch(error){console.warn("ElectroPro: using original calculation routes",error);return source;}
 }

@@ -250,3 +250,18 @@
 #access-member-count{margin:0}
 .admin-member-edit:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}
 @media(max-width:520px){#access-admin-filters:not([hidden]),.admin-member-edit:not([hidden]){grid-template-columns:1fr}}
+
+#access-usage-report{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.ep-analytics-controls,.ep-analytics-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.ep-analytics-controls input{min-height:44px;min-width:0;font-size:16px}
+.ep-analytics-card{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.ep-analytics-card strong{font-size:1.25rem}
+.ep-analytics-card small{color:var(--muted)}
+.ep-analytics-scroll{overflow-x:auto;max-width:100%;margin-bottom:12px}
+.ep-analytics-scroll table{width:100%;white-space:nowrap}
+.ep-analytics-scroll th,.ep-analytics-scroll td{padding:7px;text-align:start}
+.ep-analytics-meter{display:grid;grid-template-columns:minmax(130px,1fr) 2fr;align-items:center;gap:8px;margin:6px 0}
+#access-usage-report progress{width:100%;accent-color:#16834a}
+#access-usage-report progress[data-level=yellow]{accent-color:#bf9000}
+#access-usage-report progress[data-level=orange]{accent-color:#e57722}
+#access-usage-report progress[data-level=red]{accent-color:#d22b2b}

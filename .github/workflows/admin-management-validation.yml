@@ -17,4 +17,8 @@ jobs:
           node --check admin-utils.mjs
           node --check activity-client.mjs
           node --check supabase/functions/electropro-access/handler.mjs
-          node --test tests/admin-utils.test.mjs tests/admin-handler.test.mjs
+          node --check usage-client.mjs
+          node --check usage-report.mjs
+          node --check quotation.mjs
+          node --check engineering-routes.mjs
+          node --test tests/admin-utils.test.mjs tests/admin-handler.test.mjs tests/usage.test.mjs

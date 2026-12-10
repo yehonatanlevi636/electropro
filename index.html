@@ -10,7 +10,7 @@
   <link rel="icon" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./login.css?v=248">
+  <link rel="stylesheet" href="./login.css?v=249">
   <title>ElectroPro | תכנון מעגלי חשמל</title>
 </head>
 <body>
@@ -20,7 +20,7 @@
       <p class="access-kicker" dir="ltr">ENGINEERING WORKSPACE</p><h1 id="access-title">ברוכים הבאים</h1><p class="access-intro">תכנון חשמל וניהול עסקי בסביבת עבודה אחת</p>
       <p id="access-status" aria-live="polite">בודק גישה…</p>
       <form id="access-login" hidden>
-        <p class="access-contact-note">לצורך ניהול החשבון נשמרים מועד הכניסה והפעילות האחרונה. בשימוש ללא אינטרנט מועד הפעילות נשמר במכשיר ומועבר בחיבור הבא. תוכן חישובים והצעות מחיר אינו נכלל בנתוני פעילות אלה.</p>
+        <p class="access-contact-note">לצורך ניהול החשבון נשמרים מועד הכניסה והפעילות האחרונה וכן מוני שימוש חודשיים (פתיחות, חישובים, הצעות, דוחות וטבלאות) ומספר תקלות לפי סוג. בשימוש ללא אינטרנט המונים נשמרים במכשיר ומועברים בחיבור הבא. תוכן חישובים, לקוחות, סכומים ופרטי הצעות מחיר אינם נכללים בסטטיסטיקות.</p>
         <label>כתובת דוא״ל<input required type="email" name="email" autocomplete="username" dir="ltr" placeholder="name@example.com" maxlength="254"></label>
         <label>סיסמה<input required type="password" name="password" autocomplete="current-password" dir="ltr" placeholder="הזן סיסמה"></label>
         <button class="button primary" type="submit">כניסה למערכת</button><button class="access-link" type="button" id="access-help">שכחתי סיסמה / אין לי חשבון</button><p id="access-help-text" hidden>פתיחת חשבון ואיפוס סיסמה מתבצעים דרך מנהל האפליקציה בלבד. פנה אליו בערוץ שבו קיבלת את ההזמנה.</p>
@@ -72,10 +72,11 @@
       <small>הפעילות מבוססת על דיווח אחרון שהתקבל; מידע ממכשיר מנותק עשוי להתעדכן באיחור.</small>
     </section>
     <ul id="access-members"></ul>
+    <section id="access-usage-report" aria-label="סטטיסטיקות שימוש ואחסון"></section>
   </dialog>
   <input id="import" type="file" accept=".json,application/json" hidden>
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript>יש להפעיל JavaScript כדי להשתמש באפליקציה.</noscript>
-  <script type="module" src="./login.mjs?v=248"></script>
+  <script type="module" src="./login.mjs?v=249"></script>
 </body>
 </html>

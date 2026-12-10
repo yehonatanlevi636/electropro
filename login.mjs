@@ -1,6 +1,8 @@
 import settings from './auth-config.mjs';
 import {memberName,selectMembers,membersCsv,neverSignedIn} from './admin-utils.mjs';
 import {createActivityTracker} from './activity-client.mjs';
+import {createUsageTracker,calculationMetrics} from './usage-client.mjs';
+import {mountUsageReport} from './usage-report.mjs';
 import { mountQuotes } from './quotation.mjs';
 import { adaptEngineeringRoutes } from './engineering-routes.mjs';
 import { mountIpReference } from './ip-reference.mjs';
@@ -16,7 +18,16 @@ const adminButton = element('access-admin'), memberList = element('access-member
 const updateButton = element('access-update');
 const issued = element('access-issued'), createForm = element('access-create');
 const cached = 'caches' in globalThis ? runtimeStore(caches, new URL('./',location.href).href) : null;
-let access, activityTracker;
+let access, activityTracker,usageTracker,usageReport;
+let referenceRoute=false,calcTimer,calcEvents=new Set();
+const track=(...events)=>usageTracker?.record(currentMember?.id,events);
+function queueCalculation(result){
+  if(!running||!currentMember)return;
+  for(const key of calculationMetrics(result))calcEvents.add(key);
+  clearTimeout(calcTimer);calcTimer=setTimeout(flushCalculation,1500);
+}
+function flushCalculation(){clearTimeout(calcTimer);if(calcEvents.size)track(...calcEvents);calcEvents.clear();}
+function trackReference(){const next=location.hash.split('/')[0]==='#reference';if(next&&!referenceRoute)track('reference');referenceRoute=next;}
 let memberRows=[];
 const adminFilters=element('access-admin-filters');
 let running = false;
@@ -63,14 +74,16 @@ async function start(member, offline = false) {
   }
   history.replaceState(history.state,'','#dashboard');
   globalThis.electroProWorkspace = { id:member.id,migrateLocal:!offline && member.role === 'admin' };
+  globalThis.electroProRecordCalculation=queueCalculation;
   const url = URL.createObjectURL(new Blob([adaptEngineeringRoutes(source)],{type:'text/javascript'}));
   try { await import(url); } finally { URL.revokeObjectURL(url); }
   currentMember = member;
-  mountQuotes(access);
+  mountQuotes(access,track);
   mountIpReference();
   running = true;
   activityTracker.record(member.id,{force:true});
-  if(!offline) void activityTracker.sync(member.id);
+  track('opens',...(offline?['offline_opens']:[]));
+  if(!offline){void activityTracker.sync(member.id);void usageTracker.sync(member.id);}
   workspace.inert = false;
   workspace.hidden = false;
   gate.hidden = true;
@@ -78,7 +91,7 @@ async function start(member, offline = false) {
   adminButton.hidden = member.role !== 'admin';
   mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin});
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.8';
+  releaseLabel.textContent='גרסה 2.4.9';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
@@ -121,12 +134,13 @@ async function verifyActive() {
       if (adminButton.hidden && adminDialog.open) adminDialog.close();
       activityTracker.record(currentMember.id);
       void activityTracker.sync(currentMember.id);
+      track();void usageTracker.sync(currentMember.id);
     } else if (!access.offlineMember()) {
       workspace.hidden = true;
       workspace.inert = true;
       location.reload();
     } else {
-      activityTracker.record(currentMember?.id);
+      activityTracker.record(currentMember?.id);track();
     }
   } catch (error) {
     if (error.status === 401 || error.status === 403) {
@@ -139,7 +153,7 @@ async function verifyActive() {
       workspace.inert = true;
       location.reload();
     } else {
-      activityTracker.record(currentMember?.id);
+      activityTracker.record(currentMember?.id);track();
     }
   } finally {
     validating = false;
@@ -147,6 +161,8 @@ async function verifyActive() {
 }
 
 async function endSession() {
+  flushCalculation();
+  if(navigator.onLine&&currentMember)void usageTracker.sync(currentMember.id,{force:true});
   workspace.hidden = true;
   workspace.inert = true;
   if (adminDialog.open) adminDialog.close();
@@ -387,6 +403,7 @@ async function openAdmin() {
   if (currentMember?.role !== 'admin') return;
   if (!adminDialog.open) adminDialog.showModal();
   await loadMembers();
+  if(currentMember?.role==='admin'&&adminDialog.open)void usageReport.load();
 }
 adminButton.onclick = () => void openAdmin();
 element('access-admin-close').onclick = () => adminDialog.close();
@@ -436,15 +453,22 @@ if ('serviceWorker' in navigator) {
 try {
   access = createAccess(settings);
   activityTracker=createActivityTracker(access);
+  usageTracker=createUsageTracker(access);
+  usageReport=mountUsageReport({access,root:element('access-usage-report'),isAdmin:()=>currentMember?.role==='admin'&&!currentMember.needs_password,dialog:adminDialog});
+  addEventListener('hashchange',trackReference);
+  addEventListener('pagehide',flushCalculation);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushCalculation();});
+  addEventListener('error',()=>{if(running)track('errors_runtime');});
+  addEventListener('unhandledrejection',()=>{if(running)track('errors_runtime');});
   document.addEventListener('visibilitychange',verifyActive);
   addEventListener('online',async ()=>{
     if (running) {
       await verifyActive();
-      if(currentMember?.active&&!currentMember.needs_password)void activityTracker.sync(currentMember.id,{force:true});
+      if(currentMember?.active&&!currentMember.needs_password){void activityTracker.sync(currentMember.id,{force:true});void usageTracker.sync(currentMember.id,{force:true});}
       if (adminDialog.open && currentMember?.role === 'admin') await loadMembers();
     } else if (access.session() && !retry.hidden) void resume();
   });
-  addEventListener('offline',()=>{ if (adminDialog.open) void loadMembers(); });
+  addEventListener('offline',()=>{ if (adminDialog.open){void loadMembers();usageReport.clear();} });
   setInterval(verifyActive,120000);
   void resume();
 } catch {

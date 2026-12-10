@@ -75,7 +75,7 @@ export function restoreDraft(text){
 }
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function mountQuotes(access){
+export function mountQuotes(access,track=()=>{}){
  const nav=document.getElementById('nav'), main=document.getElementById('main');
  if(!nav||!main||document.getElementById('ep-quote-entry'))return;
  const brand=nav.parentElement.querySelector('.brand');
@@ -166,6 +166,7 @@ export function mountQuotes(access){
   if(status)status.textContent='שומר בהיסטוריה…';
   if(index<0)quotes.unshift(copy);else quotes[index]=copy;
   if(await save({...data,quotes,nextQuoteNumber})){
+   if(index<0)track('quotes');
    if(source===q){
     if(copy.business)q.business=copy.business;
     q.number=copy.number;
@@ -255,6 +256,7 @@ export function mountQuotes(access){
     prepared={snapshot,file,url:URL.createObjectURL(file)};
    }
    const {file,url}=prepared;
+   track('pdf');
    const link=make('a','פתיחה או הורדה של ה־PDF');
    link.href=url;link.download=file.name;
    status.replaceChildren(link);
@@ -272,6 +274,7 @@ export function mountQuotes(access){
     if(share)status.prepend('אפשר לצרף את הקובץ ב־WhatsApp או בדוא״ל. ');
    }
   }catch{
+   track('errors_pdf');
    status.replaceChildren('יצירת הקובץ נכשלה. ',button('תצוגה מקדימה ושמירה דרך הדפסה',preview));
   }finally{exporting=false}
  }
