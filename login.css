@@ -241,3 +241,12 @@
 /* Catalog tools: preserve existing quote/print layouts. */
 .eq-catalog-list .eq-field input,.eq-catalog-list .eq-field select{min-width:0}
 .eq-print-paper{-webkit-user-select:text;user-select:text}
+
+/* Admin-only controls, scoped to the existing dialog. */
+#access-admin-filters:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;align-items:end;padding:12px 0}
+#access-admin-filters label,.admin-member-edit label{display:grid;gap:4px;min-width:0}
+#access-admin-filters input,#access-admin-filters select,.admin-member-edit input{width:100%;min-height:44px;font-size:16px;min-width:0}
+#access-admin-filters small{grid-column:1/-1;color:var(--muted)}
+#access-member-count{margin:0}
+.admin-member-edit:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}
+@media(max-width:520px){#access-admin-filters:not([hidden]),.admin-member-edit:not([hidden]){grid-template-columns:1fr}}

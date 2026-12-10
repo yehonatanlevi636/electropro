@@ -1,0 +1,20 @@
+name: Admin management validation
+on:
+  push:
+    branches: [admin-management-20261210]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check JavaScript and run admin tests
+        run: |
+          node --version
+          node --check login.mjs
+          node --check sw.js
+          node --check admin-utils.mjs
+          node --check activity-client.mjs
+          node --check supabase/functions/electropro-access/handler.mjs
+          node --test tests/admin-utils.test.mjs tests/admin-handler.test.mjs
