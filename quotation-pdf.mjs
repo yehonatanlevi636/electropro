@@ -191,7 +191,7 @@ export async function quotationPdf(model) {
     y+=39;
   }
   box(totalLeft,y,totalWidth,60,teal);
-  text('סה״כ לתשלום',totalRight-15,y+14,{size:27,color:'#fff',weight:700,max:260});
+  text(model.totalLabel||'סה״כ לתשלום',totalRight-15,y+14,{size:25,color:'#fff',weight:700,max:300});
   text(model.total,totalLeft+15,y+13,{size:29,color:'#fff',weight:700,align:'left',max:210});
   y+=87;
   for(const [label,value] of model.conditions)block(label,value);

@@ -6,13 +6,13 @@ const round=n=>Math.round((n+Number.EPSILON)*100)/100;
 export function totals(q,p){
  const rows=q.rows||[], subtotal=round(rows.reduce((a,r)=>a+round(number(r.qty)*number(r.price)),0));
  const net=round(subtotal*(1-Math.min(100,number(q.discount))/100));
- const vat=round(net*(p.type==='עוסק פטור'?0:number(p.vat)/100));
+ const vat=round(net*(p.type==='עוסק פטור'||q.vatMode==='exclude'?0:number(p.vat)/100));
  const complete=rows.length>0&&rows.every(r=>r.cost!==''&&r.cost!=null);
  const profit=complete?round(net-rows.reduce((a,r)=>a+number(r.qty)*number(r.cost),0)-number(q.expenses)):null;
  return {subtotal,net,vat,total:round(net+vat),profit};
 }
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem'}).format(new Date());
-const fresh=()=>({id:crypto.randomUUID(),number:'',date:today(),customer:'',phone:'',email:'',address:'',project:'',description:'',validity:'30',discount:0,expenses:0,terms:'',warranty:'',notes:'',exclusions:'',status:'טיוטה',rows:[]});
+const fresh=()=>({id:crypto.randomUUID(),number:'',date:today(),customer:'',phone:'',email:'',address:'',project:'',description:'',validity:'30',discount:0,vatMode:'include',expenses:0,terms:'',warranty:'',notes:'',exclusions:'',status:'טיוטה',rows:[]});
 const blank=()=>({profile:{name:'',person:'',licenseType:'',license:'',phone:'',email:'',address:'',taxId:'',type:'',vat:18,logo:''},quotes:[],catalog:[]});
 const catalogOrder=new Intl.Collator('he',{numeric:true,ignorePunctuation:true});
 const catalogItems=items=>[...items].sort((a,b)=>catalogOrder.compare(a.name?.trim()||'\uffff',b.name?.trim()||'\uffff'));
@@ -30,7 +30,7 @@ export function mountQuotes(access){
  const panel=make('section',null,'eq-panel');panel.hidden=true;main.before(panel);
  let data=blank(),q=fresh(),loaded=false,busy=false,quoteDirty=false,revision=null;
  let activeTab='quote', loading;
- const top=make('div',null,'eq-top'), title=make('h1','הצעות מחיר'), back=make('button','חזרה לחישובים','button secondary');
+ const top=make('div',null,'eq-top'), title=make('h1','הצעות מחיר'), back=make('button','חזרה לדשבורד','button secondary');
  top.append(title,back);panel.append(top);
  const notice=make('p','', 'eq-notice');notice.setAttribute('role','status');panel.append(notice);
  const body=make('div');panel.append(body);
@@ -109,11 +109,11 @@ export function mountQuotes(access){
    if(status)status.textContent=complete?'ההצעה נשמרה בהיסטוריה.':'הטיוטה נשמרה בהיסטוריה.';
   }else if(status)status.textContent='ההצעה עדיין במסך. '+notice.textContent;
  }
- function refreshTotals(){const e=panel.querySelector('.eq-totals');if(!e)return;const t=totals(q,q.business||data.profile);e.textContent='לפני הנחה: '+money(t.subtotal)+' | לפני מע״מ: '+money(t.net)+' | מע״מ: '+money(t.vat)+' | לתשלום: '+money(t.total)+(t.profit===null?' | רווח: טרם הושלמו עלויות':' | רווח פנימי: '+money(t.profit))}
+ function refreshTotals(){const e=panel.querySelector('.eq-totals');if(!e)return;const t=totals(q,q.business||data.profile);e.textContent='לפני הנחה: '+money(t.subtotal)+' | לפני מע״מ: '+money(t.net)+(q.vatMode==='exclude'&&(q.business||data.profile).type!=='עוסק פטור'?' | סה״כ לא כולל מע״מ: '+money(t.total):' | מע״מ: '+money(t.vat)+' | לתשלום: '+money(t.total))+(t.profit===null?' | רווח: טרם הושלמו עלויות':' | רווח פנימי: '+money(t.profit))}
  function customerDocument(){
   const p=q.business||data.profile, complete=valid(p);
   if(hasQuoteContent())assignNumber();
-  const t=totals(q,p), discount=Math.min(100,number(q.discount));
+  const t=totals(q,p), discount=Math.min(100,number(q.discount)), excludeVat=q.vatMode==='exclude'&&p.type!=='עוסק פטור';
   const date=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('.'):value;
   return {
    title:'הצעת מחיר', reference:q.number, draft:!complete,
@@ -126,10 +126,10 @@ export function mountQuotes(access){
     hasPrice(r)?money(number(r.price)):'—',hasPrice(r)?money(round(number(r.qty)*number(r.price))):'—']),
    amounts:[
     ...(discount>0?[['לפני הנחה',money(t.subtotal)],['הנחה ('+discount+'%)',money(round(t.subtotal-t.net))]]:[]),
-    ...(p.type&&p.type!=='עוסק פטור'?[['לפני מע״מ',money(t.net)],['מע״מ',money(t.vat)]]:[]),
+    ...(!excludeVat&&p.type!=='עוסק פטור'?[['לפני מע״מ',money(t.net)],['מע״מ',money(t.vat)]]:[]),
     ...(p.type==='עוסק פטור'?[['מע״מ','אינו נגבה']]:[])
    ],
-   total:money(t.total),
+   total:money(t.total), totalLabel:excludeVat?'סה״כ לא כולל מע״מ':'סה״כ לתשלום',
    conditions:[['תנאי תשלום',q.terms],['אחריות',q.warranty],['הערות',q.notes],['החרגות',q.exclusions]]
     .filter(([,value])=>value?.trim())
   };
@@ -162,7 +162,7 @@ export function mountQuotes(access){
    (model.project?'<div><h3>פרויקט</h3><p>'+escape(model.project)+'</p></div>':'')+'</div>'+
    '<div class="eq-print-table"><table><thead><tr><th scope="col">מס׳</th><th scope="col">תיאור העבודה או החומר</th><th scope="col">יחידה</th><th scope="col">כמות</th><th scope="col">מחיר ליחידה</th><th scope="col">סה״כ</th></tr></thead><tbody>'+
    (rows||'<tr><td colspan="6">טרם נוספו פריטים</td></tr>')+'</tbody></table></div>'+
-   '<dl class="eq-print-totals">'+amounts+'<div class="eq-print-sum"><dt>סה״כ לתשלום</dt><dd>'+escape(model.total)+'</dd></div></dl>'+
+   '<dl class="eq-print-totals">'+amounts+'<div class="eq-print-sum"><dt>'+escape(model.totalLabel)+'</dt><dd>'+escape(model.total)+'</dd></div></dl>'+
    '<div class="eq-print-conditions">'+conditions+'</div><footer>הצעת מחיר בלבד • אינה חשבונית מס או קבלה</footer>';
   previewDialog.showModal();
   document.body.classList.add('eq-print-open');
@@ -314,7 +314,7 @@ export function mountQuotes(access){
    c.onchange=()=>{if(c.value!==''){const item=data.catalog[Number(c.value)];c.value='';insertRow({...item,qty:1})}};
    s.append(c);
   }
-  const f=section('סיכום ותנאים'),fg=grid(f);field(fg,'הנחה באחוזים',q,'discount','number');field(extra(fg,'הוצאות נוספות'),'הוצאות פנימיות ₪',q,'expenses','number');const terms=extra(f,'תנאים והערות');for(const [label,key] of [['תנאי תשלום','terms'],['אחריות','warranty'],['הערות','notes'],['החרגות','exclusions']])field(terms,label,q,key,'textarea');f.append(make('p','', 'eq-totals'));refreshTotals();
+  const f=section('סיכום ותנאים'),fg=grid(f);q.vatMode=q.vatMode==='exclude'?'exclude':'include';const vatSelect=make('select');const vatLabel=make('label','הצגת מע״מ בהצעה וב־PDF','eq-field');vatSelect.append(new Option('כולל מע״מ (ברירת מחדל)','include'),new Option('לא כולל מע״מ','exclude'));vatSelect.value=q.vatMode;vatSelect.disabled=(q.business||data.profile).type==='עוסק פטור';vatSelect.onchange=()=>{q.vatMode=vatSelect.value;quoteDirty=true;refreshTotals()};vatLabel.append(vatSelect);fg.append(vatLabel);if(vatSelect.disabled)fg.append(make('p','עוסק פטור אינו גובה מע״מ.'));field(fg,'הנחה באחוזים',q,'discount','number');field(extra(fg,'הוצאות נוספות'),'הוצאות פנימיות ₪',q,'expenses','number');const terms=extra(f,'תנאים והערות');for(const [label,key] of [['תנאי תשלום','terms'],['אחריות','warranty'],['הערות','notes'],['החרגות','exclusions']])field(terms,label,q,key,'textarea');f.append(make('p','', 'eq-totals'));refreshTotals();
   const documentStatus=make('div',null,'eq-document-status');
   documentStatus.setAttribute('role','status');
   const saveStatus=make('p',null,'eq-document-status');saveStatus.setAttribute('role','status');activeSaveStatus=saveStatus;
@@ -324,7 +324,7 @@ export function mountQuotes(access){
   f.append(controls,saveStatus,documentStatus);
  }
  function close(){panel.hidden=true;main.hidden=false}
- back.onclick=()=>{close();entry.focus()};nav.addEventListener('click',close);brand?.addEventListener('click',close);
+ back.onclick=()=>{close();document.getElementById('main')?.focus()};nav.addEventListener('click',close);brand?.addEventListener('click',close);
  async function load(){
   message('טוען נתונים…');
   try{
@@ -335,6 +335,7 @@ export function mountQuotes(access){
   }catch{message('לא ניתן לטעון נתונים. התחבר לאינטרנט ונסה שוב.')}
  }
  entry.onclick=async()=>{
+  if(location.hash!=='#dashboard'&&location.hash!=='')return;
   main.hidden=true;panel.hidden=false;back.focus();
   if(!loaded){
    if(!loading)loading=load().finally(()=>{loading=null});

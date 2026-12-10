@@ -60,7 +60,7 @@ async function start(member, offline = false) {
   adminButton.hidden = member.role !== 'admin';
   mountDashboard();
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.3.9';
+  releaseLabel.textContent='גרסה 2.4.0';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
@@ -280,6 +280,7 @@ function showTemporaryPassword(account) {
 }
 
 async function openAdmin() {
+  if(location.hash!=='#dashboard'&&location.hash!=='')return;
   if (currentMember?.role !== 'admin') return;
   if (!adminDialog.open) adminDialog.showModal();
   await loadMembers();
@@ -467,7 +468,8 @@ function mountDashboard() {
     @media(min-width:601px){.ep-home-active .ep-home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:600px){.ep-home-active .rail-bottom .rail-action span{display:none}.ep-home-active .rail{padding:10px 14px}.ep-home-active .ep-home-card{min-height:108px}}
 
-    .ep-home-active .top,.ep-home-active #ep-quote-entry,.ep-home-active #access-admin{display:none!important}
+    .ep-home-active .top,#ep-quote-entry,#access-admin{display:none!important}
+    .access-admin-bar:not(:has(#access-update:not([hidden]))){display:none!important}
     .ep-home-active .access-admin-bar:not(:has(#access-update:not([hidden]))){display:none!important}
     .ep-home-active main{padding-top:20px}
     .ep-home-active main>.view>.hero{display:none}
