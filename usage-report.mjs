@@ -1,5 +1,5 @@
 import {metrics,localMonthDay} from './usage-client.mjs';
-const labels={opens:'פתיחות',offline_opens:'פתיחות Offline',voltage:'מפל מתח',section:'שטח חתך',breaker:'מבטח',quotes:'הצעות חדשות',pdf:'הפקות PDF',reference:'כניסות לטבלאות',errors_runtime:'תקלת ממשק',errors_sync:'תקלת סנכרון הצעה',errors_pdf:'תקלת PDF'};
+const labels={opens:'פתיחות',offline_opens:'פתיחות Offline',voltage:'מפל מתח',section:'שטח חתך',breaker:'מבטח',quotes:'הצעות חדשות',pdf:'בקשות PDF / הדפסה',reference:'כניסות לטבלאות',errors_runtime:'תקלת ממשק',errors_sync:'תקלת סנכרון הצעה',errors_pdf:'תקלת PDF'};
 const n=v=>Number.isFinite(Number(v))?Number(v):0;
 const format=v=>n(v).toLocaleString('he-IL');
 const make=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;};
@@ -9,7 +9,7 @@ export const storageCsv=rows=>'\uFEFF'+[['month','bytes','measured_at','limit_by
 export function summarize(rows){const result={active:0,days:0};for(const key of metrics)result[key]=0;for(const r of rows){if(n(r.days_active)>0)result.active++;result.days+=n(r.days_active);for(const k of metrics)result[k]+=n(r[k]);}return result;}
 const previous=m=>{const d=new Date(m+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);return d.toISOString().slice(0,7)};
 const download=(name,csv)=>{const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=make('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-export function mountUsageReport({access,root,isAdmin,dialog}){
+export function mountUsageReport({access,root,isAdmin,dialog,getMembers=()=>[]}){
  let generation=0,last=null,rows=[],storage=[];
  const month=make('input');month.type='month';month.value=localMonthDay().month;month.max=month.value;month.min='2000-01';month.setAttribute('aria-label','חודש סטטיסטיקה');
  const refresh=make('button','רענון סטטיסטיקה');refresh.type='button';refresh.className='button secondary';
@@ -18,12 +18,12 @@ export function mountUsageReport({access,root,isAdmin,dialog}){
  const status=make('p');status.setAttribute('role','status');const content=make('div');
  const title=make('h3','סטטיסטיקות שימוש ואחסון');const tools=make('div');tools.className='ep-analytics-controls';tools.append(month,refresh,exportUsage,exportStorage);
  root.append(title,tools,status,content);
- function clear(){generation++;last=null;rows=[];storage=[];content.replaceChildren();status.textContent='';exportUsage.disabled=true;exportStorage.disabled=true;}
+ function clear(){generation++;refresh.disabled=false;last=null;rows=[];storage=[];content.replaceChildren();status.textContent='';exportUsage.disabled=true;exportStorage.disabled=true;}
  function gridTable(headers,values){const wrap=make('div');wrap.className='ep-analytics-scroll';const table=make('table'),head=make('thead'),tr=make('tr'),body=make('tbody');headers.forEach(t=>tr.append(make('th',t)));head.append(tr);for(const r of values){const line=make('tr');for(const v of r)line.append(make('td',String(v??'')));body.append(line);}table.append(head,body);wrap.append(table);return wrap;}
  function render(data){
    content.replaceChildren();const stats=summarize(rows),prev=summarize(data.previous||[]);
    const cards=make('div');cards.className='ep-analytics-cards';
-   const cardsData=[['משתמשים פעילים',stats.active,prev.active],['פתיחות',stats.opens,prev.opens],['ימי שימוש מצטברים',stats.days,prev.days],['חישובים',stats.voltage+stats.section+stats.breaker,prev.voltage+prev.section+prev.breaker],['הצעות חדשות',stats.quotes,prev.quotes],['הפקות PDF',stats.pdf,prev.pdf],['פתיחות ללא אינטרנט',stats.offline_opens,prev.offline_opens],['נרשמו בחודש',data.new_users||0,null],['לא פעילים 30 יום',data.inactive_users||0,null]];
+   const cardsData=[['משתמשים פעילים',stats.active,prev.active],['פתיחות',stats.opens,prev.opens],['ימי שימוש מצטברים',stats.days,prev.days],['חישובים',stats.voltage+stats.section+stats.breaker,prev.voltage+prev.section+prev.breaker],['הצעות חדשות',stats.quotes,prev.quotes],['בקשות PDF / הדפסה',stats.pdf,prev.pdf],['פתיחות ללא אינטרנט',stats.offline_opens,prev.offline_opens],['נרשמו בחודש',data.new_users||0,null],['לא פעילים 30 יום',data.inactive_users||0,null]];
    for(const [name,value,old] of cardsData){const box=make('div');box.className='ep-analytics-card';box.append(make('small',name),make('strong',format(value)));if(old!==null)box.append(make('small','חודש קודם: '+format(old)));cards.append(box);}content.append(cards);
    content.append(make('h4','דירוג שימוש במודולים'));
    for(const key of ['voltage','section','breaker','quotes','pdf','reference'].sort((a,b)=>stats[b]-stats[a])){
@@ -53,8 +53,8 @@ export function mountUsageReport({access,root,isAdmin,dialog}){
      const data=await access.admin('usage-report',{month:month.value,previous:previous(month.value)});
      if(g!==generation||!isAdmin()||!dialog.open)return;
      if(!Array.isArray(data.rows)||!Array.isArray(data.storage_history))throw Error('invalid');
-     last=data;rows=data.rows;storage=data.storage_history;render(data);exportUsage.disabled=!rows.length;exportStorage.disabled=!storage.length;
-     status.textContent='נתונים מדווחים בלבד; מכשירים לא מסונכרנים עשויים לעדכן את הספירה מאוחר יותר. לא נאספים תוכן חישובים או הצעות מחיר.';
+     last=data;const members=new Map(getMembers().map(m=>[m.id,m]));rows=data.rows.map(r=>({...r,last_sign_in_at:members.get(r.user_id)?.last_sign_in_at??null}));storage=data.storage_history;render(data);exportUsage.disabled=!rows.length;exportStorage.disabled=!storage.length;
+     status.textContent='נתונים מדווחים בלבד; מכשירים לא מסונכרנים עשויים לעדכן את הספירה מאוחר יותר. ספירת חישובים היא לפי קבוצות שינוי קלט שהושלמו; PDF כולל בקשות הדפסה. לא נאספים תוכן חישובים או הצעות מחיר.';
    }catch{if(g===generation)status.textContent='לא ניתן לטעון נתוני שימוש. בדוק חיבור והרשאה.';}finally{if(g===generation)refresh.disabled=false;}
  }
  refresh.onclick=()=>void load();month.onchange=()=>void load();

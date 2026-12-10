@@ -75,6 +75,7 @@ async function start(member, offline = false) {
   history.replaceState(history.state,'','#dashboard');
   globalThis.electroProWorkspace = { id:member.id,migrateLocal:!offline && member.role === 'admin' };
   globalThis.electroProRecordCalculation=queueCalculation;
+  globalThis.electroProRecordPdfRequest=()=>track('pdf');
   const url = URL.createObjectURL(new Blob([adaptEngineeringRoutes(source)],{type:'text/javascript'}));
   try { await import(url); } finally { URL.revokeObjectURL(url); }
   currentMember = member;
@@ -454,10 +455,11 @@ try {
   access = createAccess(settings);
   activityTracker=createActivityTracker(access);
   usageTracker=createUsageTracker(access);
-  usageReport=mountUsageReport({access,root:element('access-usage-report'),isAdmin:()=>currentMember?.role==='admin'&&!currentMember.needs_password,dialog:adminDialog});
+  usageReport=mountUsageReport({access,root:element('access-usage-report'),isAdmin:()=>currentMember?.role==='admin'&&!currentMember.needs_password,dialog:adminDialog,getMembers:()=>memberRows});
   addEventListener('hashchange',trackReference);
   addEventListener('pagehide',flushCalculation);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushCalculation();});
+  let hiddenAt=0;
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){flushCalculation();hiddenAt=Date.now();}else if(running&&hiddenAt&&Date.now()-hiddenAt>=300000){track('opens',...(!navigator.onLine?['offline_opens']:[]));hiddenAt=0;}});
   addEventListener('error',()=>{if(running)track('errors_runtime');});
   addEventListener('unhandledrejection',()=>{if(running)track('errors_runtime');});
   document.addEventListener('visibilitychange',verifyActive);

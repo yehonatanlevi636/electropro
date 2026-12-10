@@ -28,7 +28,9 @@ declare r jsonb; current_month text:=to_char(now() at time zone 'Asia/Jerusalem'
 begin
  if not exists(select 1 from public.electropro_members where id=p_user and active and not needs_password) then raise exception 'inactive'; end if;
  if jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)>12 then raise exception 'invalid batch'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_user::text,0));
  for r in select value from jsonb_array_elements(p_rows) loop
+   if not exists(select 1 from public.electropro_usage_monthly where user_id=p_user and source_id=p_source and month=r->>'month') and (select count(*) from public.electropro_usage_monthly where user_id=p_user and month=r->>'month')>=20 then raise exception 'source limit'; end if;
    insert into public.electropro_usage_monthly as t(user_id,source_id,month,days,counts)
    values(p_user,p_source,r->>'month',(r->>'days')::integer,r->'counts')
    on conflict(user_id,source_id,month) do update set

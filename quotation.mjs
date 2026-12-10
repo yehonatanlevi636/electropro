@@ -135,7 +135,7 @@ export function mountQuotes(access,track=()=>{}){
   if(!loaded||busy)return false;
   busy=true;body.inert=true;tabs.inert=true;message('שומר בענן…');
   try{revision=(await access.quotationData(candidate,revision)).updated_at;data=candidate;message('נשמר בחשבון שלך');return true}
-  catch(error){message(error.status===409?'מרחב העבודה עודכן במכשיר אחר. שמור את תוכן הטיוטה בצד, טען מחדש ונסה שוב כדי למנוע כפילות במספור.':'השמירה לא הצליחה. הנתונים עדיין במסך; נסה שוב עם חיבור לאינטרנט.');return false}
+  catch(error){if(navigator.onLine)track('errors_sync');message(error.status===409?'מרחב העבודה עודכן במכשיר אחר. שמור את תוכן הטיוטה בצד, טען מחדש ונסה שוב כדי למנוע כפילות במספור.':'השמירה לא הצליחה. הנתונים עדיין במסך; נסה שוב עם חיבור לאינטרנט.');return false}
   finally{busy=false;body.inert=false;tabs.inert=false}
  }
  function hasPrice(r){return r.price!==''&&r.price!=null}
@@ -443,7 +443,7 @@ export function mountQuotes(access,track=()=>{}){
    data={...blank(),...(row?.data||{})};
    data.profile={...blank().profile,...data.profile};
    revision=row?.updated_at??null;loaded=true;message('');
-  }catch{message('לא ניתן לטעון נתונים. התחבר לאינטרנט ונסה שוב.')}
+  }catch{if(navigator.onLine)track('errors_sync');message('לא ניתן לטעון נתונים. התחבר לאינטרנט ונסה שוב.')}
  }
  entry.onclick=async()=>{
   if(location.hash!=='#dashboard'&&location.hash!=='')return;

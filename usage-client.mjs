@@ -32,10 +32,10 @@ export function createUsageTracker(access,{store=localStorage,clock=Date.now,sou
    const x=read(id),now=clock();
    if(!x)return false;
    const interval=force?60000:3600000;
-   if(now-(lastAttempt.get(id)??-Infinity)<interval)return false;
+   if(now-Math.max(lastAttempt.get(id)??-Infinity,x.lastAttempt??-Infinity)<interval)return false;
    const batch=Object.entries(x.months).filter(([,r])=>r.rev>r.ack).sort().slice(0,12).map(([month,r])=>({month,days:r.days,counts:r.counts,rev:r.rev}));
    if(!batch.length)return false;
-   lastAttempt.set(id,now);
+   lastAttempt.set(id,now);x.lastAttempt=now;write(id,x);
    const promise=(async()=>{
      try{
        const answer=await access.admin('sync-usage',{source:x.source,rows:batch.map(({rev,...r})=>r)});

@@ -21,7 +21,8 @@ export function adaptEngineeringRoutes(source){
  patch('move("circuits");','move(epCircuitPage());');
  patch('${icon(key2)}<span>${label}</span>','${icon(({voltage:"current",breaker:"circuits",saved:"report"})[key2]||key2)}<span>${label}</span>');
  // The protected engine stays unchanged; observe only a committed evaluation result.
- patch('    const r = evaluate(c);\n    if (c.rating', '    const r = evaluate(c);\n    try { globalThis.electroProRecordCalculation?.(r); } catch {}\n    if (c.rating');
+ try{patch('    const r = evaluate(c);\n    if (c.rating', '    const r = evaluate(c);\n    try { globalThis.electroProRecordCalculation?.(r); } catch {}\n    if (c.rating');}catch{console.warn('ElectroPro: calculation count unavailable');}
+ try{patch('      window.print();','      try { globalThis.electroProRecordPdfRequest?.(); } catch {}\n      window.print();');}catch{console.warn('ElectroPro: print count unavailable');}
  return next;
  }catch(error){console.warn("ElectroPro: using original calculation routes",error);return source;}
 }
