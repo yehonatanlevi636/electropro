@@ -26,11 +26,42 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
     return 'פתיחת סביבת העבודה';
   };
   let signature='', searchTerm='';
+  const preferenceKey=()=> 'electropro.dashboard.favorites.v1.'+(getMember()?.id||'local');
+  function readFavorites(){try{const a=JSON.parse(localStorage.getItem(preferenceKey()));return Array.isArray(a)?a.filter(x=>typeof x==='string'):[];}catch{return [];}}
+  let favorites=readFavorites();
+  function writeFavorites(){try{localStorage.setItem(preferenceKey(),JSON.stringify(favorites));}catch{}}
+  const mobile=make('nav','ep-mobile-nav');mobile.setAttribute('aria-label','ניווט מהיר');
+  const routeLink=href=>[...nav.querySelectorAll('a[href]')].find(n=>n.getAttribute('href')===href);
+  function goHome(action){
+    const home=routeLink('#dashboard');if(!home)return;
+    const already=location.hash==='#dashboard'||!location.hash;
+    home.click();
+    if(already)action?.();else addEventListener('hashchange',()=>{if(location.hash==='#dashboard')action?.();},{once:true});
+  }
+  const mobileItems=[];
+  function mobileItem(key,title,path,action){
+    const b=make('button','ep-mobile-link');b.type='button';b.dataset.destination=key;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(k,v);
+    const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',path);svg.append(p);
+    b.append(svg,make('span',null,title));b.onclick=action;mobile.append(b);mobileItems.push(b);
+  }
+  mobileItem('home','ראשי','M3 10 12 3l9 7v10h-6v-7H9v7H3z',()=>goHome(()=>window.scrollTo({top:0})));
+  mobileItem('calc','חישובים','M5 3h14v18H5zM8 7h8M8 11h1m6 0h1m-8 4h1m6 0h1',()=>routeLink('#circuits')?.click());
+  mobileItem('quote','הצעות','M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',()=>{if(document.querySelector('.eq-panel:not([hidden])'))return;goHome(()=>element('ep-quote-entry')?.click());});
+  mobileItem('more','עוד','M4 6h16M4 12h16M4 18h16',()=>goHome(()=>{const search=element('ep-home')?.querySelector('.ep-home-search');if(search){search.value='';search.dispatchEvent(new Event('input'));}element('ep-home')?.querySelector('.ep-home-section:last-of-type')?.scrollIntoView({block:'start'});}));
+  workspace.append(mobile);
+  function syncMobile(active){
+    const key=main.hidden?'quote':active==='#dashboard'||!active?'home':/^#(circuits|voltage|current|breaker|saved)$/.test(active)?'calc':'more';
+    for(const b of mobileItems){if(b.dataset.destination===key)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
+    mobileItems.find(b=>b.dataset.destination==='quote').hidden=!element('ep-quote-entry');
+  }
   function render(){
     const view=main.querySelector(':scope > .view'), old=main.querySelector('#ep-home');
     const active=nav.querySelector('[aria-current="page"]');
     const home=active ? active.getAttribute('href')==='#dashboard' : location.hash==='#dashboard'||!location.hash;
     main.dataset.epMode=active?.getAttribute('href')?.slice(1)||'';
+    syncMobile(active?.getAttribute('href'));
     const isHomeVisible=!!(home&&view&&!main.hidden);
     workspace.classList.toggle('ep-home-active',isHomeVisible);
     if(!home||!view){old?.remove();signature='';return;}
@@ -46,7 +77,8 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
     old?.remove();signature=next;
     const section=make('section','ep-home');section.id='ep-home';section.setAttribute('aria-labelledby','ep-home-title');
     const welcome=make('div','ep-home-welcome');
-    welcome.append(make('small',null,'ENGINEERING WORKSPACE'),make('h1',null,'מרכז הבקרה'),make('p',null,'כל כלי התכנון והניהול החשמלי במקום אחד'));
+    welcome.append(make('h1',null,'סביבת העבודה'),make('p',null,'כלי תכנון חשמל וניהול עסקי'));
+    const personalize=make('button','ep-home-personalize','התאמה אישית');personalize.type='button';personalize.setAttribute('aria-pressed','false');welcome.append(personalize);
     if(projects){
       const box=make('div','ep-home-select'), l=make('label',null,'פרויקט פעיל');l.htmlFor='ep-home-project-select';
       const select=make('select');select.id='ep-home-project-select';
@@ -65,11 +97,12 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
     const empty=make('p','ep-home-search-empty','לא נמצאו תוצאות מתאימות');empty.hidden=true;
     section.append(search,empty);
     const entries=[];
+    personalize.onclick=()=>{const on=personalize.getAttribute('aria-pressed')!=='true';personalize.setAttribute('aria-pressed',String(on));section.classList.toggle('ep-home-customizing',on);personalize.textContent=on?'סיום התאמה':'התאמה אישית';};
     const normalize=v=>String(v??'').toLocaleLowerCase('he');
     function filter(){
       searchTerm=search.value;const words=normalize(searchTerm).trim().split(/\s+/), active=!!searchTerm.trim();let count=0;
       for(const item of entries){const show=(!item.searchOnly||active)&&words.every(word=>item.text.includes(word));item.node.hidden=!show;if(show)count++;}
-      for(const group of section.querySelectorAll('.ep-home-section'))group.hidden=![...group.querySelectorAll('.ep-home-card')].some(n=>!n.hidden);
+      for(const group of section.querySelectorAll('.ep-home-section'))group.hidden=![...group.querySelectorAll('.ep-home-row')].some(n=>!n.hidden);
       empty.hidden=!active||count>0;
     }
     search.oninput=filter;
@@ -80,6 +113,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
       grid=make('div','ep-home-grid');block.append(grid);section.append(block);
     }
     function card(title,detail,action,source,searchOnly=false,keywords=''){
+      const row=make('div','ep-home-row');const id=source?.getAttribute('href')||title;
       const btn=make('button','ep-home-card');btn.type='button';
       const icon=make('span','ep-home-icon');icon.setAttribute('aria-hidden','true');
       const original=source?.querySelector('svg');
@@ -92,7 +126,13 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
       }
       const copy=make('span','ep-home-copy');copy.append(make('strong',null,title),make('small',null,detail));
       const arrow=make('span','ep-home-arrow','‹');arrow.setAttribute('aria-hidden','true');
-      btn.append(icon,copy,arrow);btn.addEventListener('click',action);grid.append(btn);entries.push({node:btn,text:normalize([title,detail,keywords].join(' ')),searchOnly});
+      btn.append(icon,copy,arrow);btn.addEventListener('click',action);row.append(btn);grid.append(row);
+      if(!searchOnly){
+        const star=make('button','ep-home-favorite');star.type='button';star.setAttribute('aria-label','מועדף: '+title);
+        function update(){const on=favorites.includes(id);star.textContent=on?'★':'☆';star.setAttribute('aria-pressed',String(on));row.classList.toggle('ep-favorite',on);}
+        star.onclick=()=>{favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];writeFavorites();update();orderRows();};update();row.append(star);
+      }
+      entries.push({node:row,text:normalize([title,detail,keywords].join(' ')),searchOnly});
     }
     const routeTitles={'#circuits':['מעגלים','תכנון וניהול מעגלים'],'#voltage':['חישוב מפל מתח','בדיקת מפל מתח ובחירת כבל'],'#current':['מחשבון זרם','חישוב זרם עבודה'],'#breaker':['מבטח למעגל','בחירת הגנה ובדיקת התאמה'],'#reference':['טבלאות ונוסחאות','מידע הנדסי ונתוני ייחוס'],'#saved':['חישובים שמורים','מעגלים בפרויקט הפעיל'],'#report':['דוח פרויקט','הפקת דוח וייצוא']};
     const addRoute=(route)=>{
@@ -116,6 +156,8 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
         card('פרטי העסק','לוגו ופרטי עסק להצעות מחיר',()=>openTab('profile'),null,true);
       }
     }
+    function orderRows(){for(const group of section.querySelectorAll('.ep-home-grid')){const rows=[...group.children];for(const row of rows.filter(n=>n.classList.contains('ep-favorite')))group.append(row);for(const row of rows.filter(n=>!n.classList.contains('ep-favorite')))group.append(row);}}
+    orderRows();
     const tools=make('div','ep-home-tools');
     const newProject=make('button','button secondary','+ פרויקט חדש');newProject.type='button';newProject.onclick=()=>element('new-project')?.click();
     const logout=make('button','button secondary','יציאה');logout.type='button';logout.onclick=()=>element('access-logout')?.click();

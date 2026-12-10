@@ -1,9 +1,9 @@
-const version = 'v2.4.5-search-compact-20261210';
+const version = 'v2.4.6-compact-dashboard-20261210';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
-  './', './index.html', './style.css', './login.css?v=245', './login.mjs?v=245', './access-client.mjs',
+  './', './index.html', './style.css', './login.css?v=245', './login.mjs?v=246', './access-client.mjs',
   './dashboard.mjs', './dashboard-styles.mjs', './engineering-routes.mjs', './ip-reference.mjs',
   './quotation.mjs', './quotation-pdf.mjs', './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
