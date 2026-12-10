@@ -192,3 +192,27 @@
   .eq-print-paper table { min-width:0; }
 }
 
+
+/* Login redesign, independent of workspace theme */
+.access-gate{background:radial-gradient(ellipse at 85% 10%,#17454d 0,transparent 48%),radial-gradient(ellipse at 5% 90%,#18334d 0,transparent 45%),#0b1422;color:#edf6fa;padding:clamp(16px,5vw,48px)}
+.access-card{width:min(100%,440px);box-sizing:border-box;padding:clamp(22px,6vw,38px);background:#142436;color:#edf6fa;border:1px solid #304b60;border-radius:24px;box-shadow:0 24px 70px #0005}
+.access-brand{justify-content:center;margin-bottom:12px;font-size:28px;letter-spacing:-.04em}
+.access-brand .brand-mark{background:#153e3b;color:#72e7cf;border:1px solid #327f78;width:48px;height:48px;border-radius:14px}
+.access-kicker{font-size:10px;text-align:center;letter-spacing:.15em;color:#72e7cf;margin:0 0 24px;font-weight:700}
+#access-gate h1{text-align:center;font-size:clamp(25px,6vw,32px);color:#fff;margin:0 0 8px}
+.access-intro,#access-status{text-align:center;color:#b4c5d5;margin:0 0 16px;font-size:14px;line-height:1.6}
+#access-status{font-size:13px}
+#access-gate form{gap:14px}
+#access-gate label{font-size:14px;color:#e3edf4}
+#access-gate input{background:#0d1b2b;color:#fff;border:1px solid #3a5369;border-radius:10px;min-height:48px}
+#access-gate input::placeholder{color:#9caec0}
+#access-gate input:focus-visible,#access-gate button:focus-visible{outline:2px solid #72e7cf;outline-offset:2px}
+#access-gate .button.primary{background:#72e7cf;border-color:#72e7cf;color:#0b2028;min-height:49px;border-radius:10px;font-weight:750}
+#access-gate .button:not(.primary){color:#edf6fa;background:#203548;border-color:#3a5369}
+.access-password-wrap{position:relative;display:block}
+#access-gate .access-password-wrap input{padding-right:68px}
+.access-password-toggle{position:absolute;right:4px;top:4px;bottom:4px;min-width:55px;background:transparent;border:0;color:#72e7cf;font:inherit;cursor:pointer}
+.access-link{border:0;background:transparent;color:#72e7cf;min-height:44px;cursor:pointer;font:inherit;text-decoration:underline}
+#access-help-text,.access-contact-note{color:#b4c5d5;font-size:13px;line-height:1.7;margin:0}
+#access-gate [hidden]{display:none!important}
+#access-issued #access-copy-invite{margin-top:10px}

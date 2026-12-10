@@ -16,10 +16,19 @@ let running = false;
 let validating = false;
 let currentMember;
 let manageOnEntry = new URLSearchParams(location.search).get('manage') === '1';
+let inviteText='';
+for(const input of gate.querySelectorAll('input[type=password]')){
+ const wrap=document.createElement('span');wrap.className='access-password-wrap';input.before(wrap);wrap.append(input);
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='access-password-toggle';toggle.textContent='הצג';toggle.setAttribute('aria-label','הצגת סיסמה');toggle.setAttribute('aria-pressed','false');
+ toggle.onclick=()=>{const show=input.type==='password';input.type=show?'text':'password';toggle.textContent=show?'הסתר':'הצג';toggle.setAttribute('aria-pressed',String(show));toggle.setAttribute('aria-label',show?'הסתרת סיסמה':'הצגת סיסמה');};
+ wrap.append(toggle);
+}
+element('access-help').onclick=()=>{const h=element('access-help-text');h.hidden=!h.hidden;};
+element('access-copy-invite').onclick=async()=>{if(!inviteText)return;const s=element('access-copy-status');try{await navigator.clipboard.writeText(inviteText);s.textContent='ההודעה הועתקה. אפשר לשלוח אותה ידנית.';}catch{s.textContent='ההעתקה לא הצליחה. העתק את פרטי הכניסה המוצגים מעל.';}};
 
 function screen(message, mode = 'retry') {
   status.textContent = message;
-  title.textContent = mode === 'password' ? 'החלפת סיסמה זמנית' : 'כניסה לאפליקציה';
+  title.textContent = mode === 'password' ? 'הגדרת החשבון שלך' : 'ברוכים הבאים';
   login.hidden = mode !== 'login';
   passwordForm.hidden = mode !== 'password';
   retry.hidden = mode !== 'retry';
@@ -60,7 +69,7 @@ async function start(member, offline = false) {
   adminButton.hidden = member.role !== 'admin';
   mountDashboard();
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.0';
+  releaseLabel.textContent='גרסה 2.4.1';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
@@ -132,7 +141,7 @@ async function endSession() {
 
 login.addEventListener('submit',async event=>{
   event.preventDefault();
-  const button = login.querySelector('button');
+  const button = login.querySelector('button[type=submit]');
   if (button.disabled) return;
   button.disabled = true;
   const {email,password} = Object.fromEntries(new FormData(login));
@@ -155,7 +164,9 @@ passwordForm.addEventListener('submit',async event=>{
   if (button.disabled) return;
   button.disabled = true;
   try {
-    await access.admin('set-password',Object.fromEntries(new FormData(passwordForm)));
+    const {currentPassword,password,confirmPassword}=Object.fromEntries(new FormData(passwordForm));
+    if(password!==confirmPassword){status.textContent='הסיסמאות אינן תואמות. נסה שוב.';button.disabled=false;return;}
+    await access.admin('set-password',{currentPassword,password});
     await start(await access.profile());
   } catch {
     screen('שמירת הסיסמה לא הושלמה. בדוק את הסיסמה הזמנית ואת דרישות הסיסמה החדשה.','password');
@@ -275,6 +286,8 @@ async function loadMembers() {
 
 function showTemporaryPassword(account) {
   issued.querySelector('output').textContent = account.email+' / '+account.password;
+  inviteText=['ברוכים הבאים ל-ElectroPro ⚡','החשבון שלך מוכן.','קישור: '+new URL('./',location.href).href,'מייל: '+account.email,'סיסמה זמנית: '+account.password,'בכניסה הראשונה יש לבחור סיסמה אישית. נא להשיב להודעה זו עם מספר הטלפון שלך.'].join('\n');
+  element('access-copy-status').textContent='';
   issued.hidden = false;
   issued.scrollIntoView({block:'nearest'});
 }
@@ -288,7 +301,7 @@ async function openAdmin() {
 adminButton.onclick = () => void openAdmin();
 element('access-admin-close').onclick = () => adminDialog.close();
 adminDialog.addEventListener('close',()=>{
-  issued.querySelector('output').textContent = '';
+  issued.querySelector('output').textContent = '';inviteText='';element('access-copy-status').textContent='';
   issued.hidden = true;
   memberList.replaceChildren();
   createForm.reset();
