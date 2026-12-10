@@ -44,7 +44,7 @@ export async function quotationPdf(model) {
   const navy = '#132c41', teal = '#007980', pale = '#edf6f7', ink = '#273f51';
   const left = 62, right = 1128, width = right-left, bottom = 1552;
   const headers = ['מס׳','תיאור העבודה או החומר','יחידה','כמות','ליחידה','סה״כ'];
-  const columns = [56,410,108,94,190,208];
+  const columns = [56,380,110,100,200,220];
   let y, mark;
   if (model.logo) {
     const image = new Image();
@@ -93,20 +93,16 @@ export async function quotationPdf(model) {
   }
   function startPage(first=false) {
     box(0,0,1190,1684,'#fff');
-    const height=first?155:94;
-    box(left,58,width,height,navy);
-    box(right-8,58,8,height,teal);
-    text(model.company,right-28,first?110:76,{size:first?42:30,color:'#fff',weight:700,max:mark?760:1000});
-    if(!first){
-      text(model.title+'  '+model.reference,right-28,113,{size:23,color:'#d8e9ee'});
+    const height=first?110:74;
+    box(left,58,width,height,'#fff');
+    box(left,58+height,width,4,teal);
+    text(model.company,right,first?77:66,{size:first?43:29,color:navy,weight:700,max:mark?760:width});
+    if(!first)text(model.title+'  '+model.reference,right,100,{size:20,color:ink,max:mark?760:width});
+    if(mark){
+      const slot=first?100:64,scale=Math.min(225/mark.width,slot/mark.height);
+      context.drawImage(mark,left+(225-mark.width*scale)/2,58+(height-mark.height*scale)/2,mark.width*scale,mark.height*scale);
     }
-    if (mark) {
-      const slot=first?114:66, scale=Math.min(156/mark.width,(slot-12)/mark.height);
-      const centerY=58+height/2;
-      box(left+20,centerY-slot/2,180,slot,'#fff');
-      context.drawImage(mark,left+110-mark.width*scale/2,centerY-mark.height*scale/2,mark.width*scale,mark.height*scale);
-    }
-    y=58+height+26;
+    y=58+height+28;
   }
   function endPage() {
     box(left,1584,width,2,'#cbdde1');
@@ -150,8 +146,21 @@ export async function quotationPdf(model) {
     text('טיוטה · פרטי ההצעה טרם הושלמו',right-14,y+9,{size:22,weight:700});
     y+=61;
   }
-  block('פרטי העסק',model.contact);
-  block('לכבוד',model.recipient);
+  // Side-by-side parties when they fit; long content flows across pages.
+  const partyWidth=(width-24)/2;
+  const parties=[['פרטי העסק',model.contact],['לכבוד',model.recipient]].filter(([,v])=>String(v??'').trim());
+  const partyLines=parties.map(([k,v])=>[k,wrap(v,partyWidth-36,23)]);
+  const partyHeight=Math.max(0,...partyLines.map(([,lines])=>lines.length))*30+66;
+  if(parties.length&&partyHeight<=480){
+    room(partyHeight+20);
+    partyLines.forEach(([label,lines],i)=>{
+      const w=parties.length===1?width:partyWidth, x=right-w-i*(partyWidth+24);
+      box(x,y,w,partyHeight,'#f3f7f9');
+      text(label,x+w-18,y+14,{size:23,color:teal,weight:700,max:w-36});
+      lines.forEach((line,n)=>text(line,x+w-18,y+48+n*30,{size:23,max:w-36}));
+    });
+    y+=partyHeight+22;
+  }else for(const [label,value] of parties)block(label,value);
   block('פרויקט',model.project);
 
   tableHeader();
@@ -168,7 +177,8 @@ export async function quotationPdf(model) {
       const count=Math.min(remaining,Math.floor((bottom-y-19)/32));
       if(count<1){endPage();startPage();tableHeader();continue}
       const height=count*32+19;
-      box(left,y,width,height,index%2===0?pale:'#fff');
+      box(left,y,width,height,index%2===0?'#f3f7f9':'#fff');
+      box(left,y+height-1,width,1,'#d7e2e7');
       let x=right;
       columns.forEach((w,col)=>{
         if(col===1)description.slice(line,line+count).forEach((part,n)=>
@@ -182,7 +192,7 @@ export async function quotationPdf(model) {
     }
   });
 
-  const totalWidth=525, totalLeft=left, totalRight=totalLeft+totalWidth;
+  const totalWidth=600, totalLeft=left, totalRight=totalLeft+totalWidth;
   y+=26;room(model.amounts.length*39+78);
   for(const [label,value] of model.amounts){
     box(totalLeft,y,totalWidth,39,pale);
@@ -190,11 +200,11 @@ export async function quotationPdf(model) {
     text(value,totalLeft+15,y+7,{size:23,align:'left',max:200});
     y+=39;
   }
-  box(totalLeft,y,totalWidth,60,teal);
-  text(model.totalLabel||'סה״כ לתשלום',totalRight-15,y+14,{size:25,color:'#fff',weight:700,max:300});
+  box(totalLeft,y,totalWidth,68,navy);
+  text(model.totalLabel||'סה״כ לתשלום',totalRight-15,y+14,{size:25,color:'#fff',weight:700,max:340});
   text(model.total,totalLeft+15,y+13,{size:29,color:'#fff',weight:700,align:'left',max:210});
-  y+=87;
-  for(const [label,value] of model.conditions)block(label,value);
+  y+=94;
+  if(model.conditions.length){room(110);text('תנאים והערות',right,y,{size:29,color:navy,weight:700});y+=42;for(const [label,value] of model.conditions)block(label,value);}
   endPage();
   return jpegPdf(pages);
 }

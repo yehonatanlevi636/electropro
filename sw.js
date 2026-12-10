@@ -1,9 +1,9 @@
-const version = 'v2.4.1-login-20261210';
+const version = 'v2.4.2-quotation-design-20261210';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
-  './', './index.html', './style.css', './login.css?v=241', './login.mjs?v=241', './access-client.mjs',
+  './', './index.html', './style.css', './login.css?v=242', './login.mjs?v=242', './access-client.mjs',
   './quotation.mjs', './quotation-pdf.mjs', './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const urls = new Set(files.map(path => new URL(path,scope).href));

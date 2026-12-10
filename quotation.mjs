@@ -118,10 +118,10 @@ export function mountQuotes(access){
   return {
    title:'הצעת מחיר', reference:q.number, draft:!complete,
    company:p.name||'פרטי עסק טרם הושלמו', logo:safeLogo(p),
-   contact:[p.person,p.licenseType,p.license&&'רישיון '+p.license,p.taxId&&'מספר עוסק '+p.taxId,p.type,p.phone,p.email,p.address].filter(Boolean).join('  ·  '),
+   contact:[['בעל העסק',p.person],['סוג רישיון',p.licenseType],['מספר רישיון',p.license],['מספר עוסק / ח.פ.',p.taxId],['סוג עוסק',p.type],['טלפון',p.phone],['דוא״ל',p.email],['כתובת',p.address]].filter(([,v])=>String(v??'').trim()).map(([k,v])=>k+': '+v).join('\n'),
    dates:'תאריך '+date(q.date)+'  ·  תוקף '+q.validity+' ימים',
-   recipient:[q.customer,q.phone,q.email,q.address].filter(Boolean).join('\n')||'פרטי הלקוח טרם הושלמו',
-   project:[q.project,q.description].filter(Boolean).join('\n'),
+   recipient:[q.customer,q.phone&&'טלפון: '+q.phone,q.email&&'דוא״ל: '+q.email,q.address&&'כתובת: '+q.address].filter(v=>String(v??'').trim()).join('\n'),
+   project:[q.project,q.description].filter(v=>String(v??'').trim()).join('\n'),
    rows:q.rows.map((r,i)=>[String(i+1),r.name||'פריט ללא תיאור',r.unit,String(r.qty??''),
     hasPrice(r)?money(number(r.price)):'—',hasPrice(r)?money(round(number(r.qty)*number(r.price))):'—']),
    amounts:[
@@ -152,18 +152,18 @@ export function mountQuotes(access){
  function preview(){
   const model=customerDocument();
   const rows=model.rows.map(row=>'<tr>'+row.map(value=>'<td>'+escape(value)+'</td>').join('')+'</tr>').join('');
-  const conditions=model.conditions.map(([title,value])=>'<section><h3>'+title+'</h3><p>'+escape(value)+'</p></section>').join('');
+  const conditions=model.conditions.map(([title,value])=>'<section><h3>'+escape(title)+'</h3><p>'+escape(value)+'</p></section>').join('');
   const amounts=model.amounts.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+escape(value)+'</dd></div>').join('');
-  previewPaper.innerHTML='<header><div><h1>'+escape(model.company)+'</h1><p>'+escape(model.contact)+'</p></div>'+
+  previewPaper.innerHTML='<header><div><h1>'+escape(model.company)+'</h1></div>'+
    (model.logo?'<img alt="לוגו העסק" src="'+model.logo+'">':'')+'</header>'+
    '<div class="eq-print-title"><h2>'+model.title+'</h2><bdi>'+escape(model.reference)+'</bdi><p>'+escape(model.dates)+'</p></div>'+
    (model.draft?'<p class="eq-draft-note">'+draftNotice+'</p>':'')+
-   '<div class="eq-print-parties"><div><h3>לכבוד</h3><p>'+escape(model.recipient)+'</p></div>'+
+   '<div class="eq-print-parties">'+(model.contact?'<div><h3>פרטי העסק</h3><p>'+escape(model.contact)+'</p></div>':'')+(model.recipient?'<div><h3>לכבוד</h3><p>'+escape(model.recipient)+'</p></div>':'')+
    (model.project?'<div><h3>פרויקט</h3><p>'+escape(model.project)+'</p></div>':'')+'</div>'+
    '<div class="eq-print-table"><table><thead><tr><th scope="col">מס׳</th><th scope="col">תיאור העבודה או החומר</th><th scope="col">יחידה</th><th scope="col">כמות</th><th scope="col">מחיר ליחידה</th><th scope="col">סה״כ</th></tr></thead><tbody>'+
    (rows||'<tr><td colspan="6">טרם נוספו פריטים</td></tr>')+'</tbody></table></div>'+
    '<dl class="eq-print-totals">'+amounts+'<div class="eq-print-sum"><dt>'+escape(model.totalLabel)+'</dt><dd>'+escape(model.total)+'</dd></div></dl>'+
-   '<div class="eq-print-conditions">'+conditions+'</div><footer>הצעת מחיר בלבד • אינה חשבונית מס או קבלה</footer>';
+   (conditions?'<div class="eq-print-conditions">'+conditions+'</div>':'')+'<footer>הצעת מחיר בלבד • אינה חשבונית מס או קבלה</footer>';
   previewDialog.showModal();
   document.body.classList.add('eq-print-open');
  }
@@ -178,8 +178,9 @@ export function mountQuotes(access){
   status.replaceChildren('מכין PDF…');
   try{
    if(prepared?.snapshot!==snapshot){
-    const name=q.number&&valid(q.business||data.profile)?q.number:'quotation-draft';
-    const file=new File([await quotationPdf(model)],name.replace(/[^A-Za-z0-9_-]/g,'-')+'.pdf',{type:'application/pdf'});
+    const clean=v=>String(v??'').normalize('NFC').replace(/[^\p{L}\p{N} _.-]/gu,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/g,'').slice(0,65);
+    const name=['הצעת מחיר',clean(q.customer),clean(q.number),model.draft?'טיוטה':''].filter(Boolean).join(' - ');
+    const file=new File([await quotationPdf(model)],name+'.pdf',{type:'application/pdf'});
     if(prepared)URL.revokeObjectURL(prepared.url);
     prepared={snapshot,file,url:URL.createObjectURL(file)};
    }
