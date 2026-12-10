@@ -1,6 +1,7 @@
 import { quotationPdf } from './quotation-pdf.mjs';
 // Quotation workspace; only mounted after authenticated calculator startup.
-const money=n=>Number(n).toLocaleString('he-IL',{style:'currency',currency:'ILS'});
+const currencyFormatter=new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS'});
+const money=n=>currencyFormatter.format(Number(n));
 const number=v=>Number.isFinite(Number(v))?Math.max(0,Number(v)):0;
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
 export function totals(q,p){
@@ -29,7 +30,8 @@ export function allocateQuotationNumber(workspace,source){
  copy.number=String(n).padStart(4,'0');
  return {copy,nextQuoteNumber:n+1};
 }
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem'}).format(new Date());
+const dateFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem'});
+const today=()=>dateFormatter.format(new Date());
 const fresh=()=>({id:crypto.randomUUID(),number:'',date:today(),customer:'',phone:'',email:'',address:'',project:'',description:'',validity:'30',discount:0,vatMode:'include',expenses:0,terms:'',warranty:'',notes:'',exclusions:'',status:'טיוטה',rows:[]});
 const blank=()=>({profile:{name:'',person:'',licenseType:'',license:'',phone:'',email:'',address:'',taxId:'',type:'',vat:18,logo:''},quotes:[],catalog:[],nextQuoteNumber:1});
 const catalogOrder=new Intl.Collator('he',{numeric:true,ignorePunctuation:true});
