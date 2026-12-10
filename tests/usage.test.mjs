@@ -14,7 +14,8 @@ test('Jerusalem month boundaries, counts, offline persistence, idempotent snapsh
  assert.equal(calls[0].rows[0].month,'2026-12');assert.equal(calls[0].rows[0].days,2**30);
  assert.equal(calls[0].rows[0].counts['secret-not-a-metric'],undefined);
  now+=5*60000;tracker=createUsageTracker(access,opts);tracker.record(id,['opens','section','breaker']);ok=true;
- assert.equal(await tracker.sync(id),true);assert.equal(calls[1].source,source);assert.equal(calls[1].rows.length,2);
+ assert.equal(await tracker.sync(id),false); // persisted throttle prevents a reload from bypassing rate limits
+ assert.equal(await tracker.sync(id,{force:true}),true); // network reconnect permits a bounded retryassert.equal(calls[1].source,source);assert.equal(calls[1].rows.length,2);
  assert.equal(calls[1].rows[1].month,'2027-01');assert.equal(calls[1].rows[1].days,1);
  now+=3600000;assert.equal(await tracker.sync(id),false);
  assert.deepEqual(calculationMetrics({voltage:{percent:2},size:16,rating:25}),['voltage','section','breaker']);
