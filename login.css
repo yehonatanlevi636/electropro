@@ -237,3 +237,7 @@
 .eq-row-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .eq-panel .eq-search{width:100%;max-width:none;min-height:44px;box-sizing:border-box;margin:6px 0;color:inherit;background:transparent}
 .eq-panel [hidden]{display:none!important}
+
+/* Catalog tools: preserve existing quote/print layouts. */
+.eq-catalog-list .eq-field input,.eq-catalog-list .eq-field select{min-width:0}
+.eq-print-paper{-webkit-user-select:text;user-select:text}

@@ -72,7 +72,7 @@ async function start(member, offline = false) {
   adminButton.hidden = member.role !== 'admin';
   mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin});
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.6';
+  releaseLabel.textContent='גרסה 2.4.7';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});

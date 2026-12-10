@@ -37,6 +37,42 @@ const blank=()=>({profile:{name:'',person:'',licenseType:'',license:'',phone:'',
 const catalogOrder=new Intl.Collator('he',{numeric:true,ignorePunctuation:true});
 const catalogItems=items=>[...items].sort((a,b)=>catalogOrder.compare(a.name?.trim()||'\uffff',b.name?.trim()||'\uffff'));
 const matchesSearch=(value,query)=>query.trim().toLocaleLowerCase('he').split(/\s+/).every(word=>String(value??'').toLocaleLowerCase('he').includes(word));
+const catalogHeaders=['תיאור','קטגוריה','יחידה','מחיר מכירה','עלות פנימית'];
+const units=['יחידה','מטר','שעה','יום','קומפלט'];
+const plain=(v,limit=500)=>typeof v==='string'?v.slice(0,limit):'';
+const csvCell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@]/.test(s)||/^[\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+export function catalogCsv(items){return '\uFEFF'+[catalogHeaders,...items.map(r=>[r.name,r.category,r.unit,r.price,r.cost])].map(row=>row.map(csvCell).join(',')).join('\r\n');}
+function parseCsv(text){
+ const rows=[];let row=[],cell='',quoted=false,closed=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=c;continue;}
+  if(c==='"'&&!cell&&!closed){quoted=true;continue;}
+  if(c===','||c==='\r'||c==='\n'){row.push(cell);cell='';closed=false;if(c!==','){rows.push(row);row=[];if(c==='\r'&&text[i+1]==='\n')i++;}continue;}
+  if(closed||c==='"')throw Error('CSV invalid');cell+=c;
+ }
+ if(quoted)throw Error('CSV invalid');if(cell||row.length||closed){row.push(cell);rows.push(row);}return rows;
+}
+const decimal=v=>{if(v===''||v==null)return '';if(typeof v==='string'&&!/^\d+(?:\.\d+)?$/.test(v.trim()))throw Error('number');if(typeof v!=='number'&&typeof v!=='string')throw Error('number');const n=Number(v);if(!Number.isFinite(n)||n<0||n>1e12)throw Error('number');return n;};
+export function importCatalogCsv(text){
+ if(typeof text!=='string'||text.length>1000000)throw Error('size');
+ const rows=parseCsv(text.replace(/^\uFEFF/,''));const header=rows.shift();if(!header||header.length!==5||header.some((v,i)=>v.trim()!==catalogHeaders[i]))throw Error('header');
+ const content=rows.filter(r=>r.some(v=>v.trim()));if(content.length>2000)throw Error('size');
+ return content.map(r=>{if(r.length!==5||!r[0].trim()||!units.includes(r[2])||r[0].length>500||r[1].length>100)throw Error('row');return {name:r[0],category:r[1],unit:r[2],price:decimal(r[3]),cost:decimal(r[4])};});
+}
+export function mergeCatalog(existing,incoming){
+ const key=r=>JSON.stringify([String(r.name??'').trim(),String(r.category??'').trim(),r.unit,String(r.price??''),String(r.cost??'')]);const seen=new Set(existing.map(key));const next=[...existing];
+ for(const item of incoming){const k=key(item);if(!seen.has(k)){seen.add(k);next.push(item);}}return next;
+}
+export function restoreDraft(text){
+ if(typeof text!=='string'||text.length>5000000)throw Error('size');
+ const model=JSON.parse(text);if(model.schema!=='electropro-quote-draft-v1'||!model.quote||!Array.isArray(model.quote.rows)||model.quote.rows.length>2000)throw Error('schema');
+ const source=model.quote,copy=fresh();
+ for(const key of ['customer','phone','email','address','project','description','validity','terms','warranty','notes','exclusions'])if(typeof source[key]==='string')copy[key]=plain(source[key],10000);
+ if(/^\d{4}-\d{2}-\d{2}$/.test(source.date||''))copy.date=source.date;
+ copy.discount=decimal(source.discount??0);copy.expenses=decimal(source.expenses??0);copy.vatMode=source.vatMode==='exclude'?'exclude':'include';
+ copy.rows=source.rows.map(r=>{if(!r||typeof r!=='object'||!units.includes(r.unit))throw Error('row');return {name:plain(r.name,10000),unit:r.unit,qty:decimal(r.qty),price:decimal(r.price),cost:decimal(r.cost)};});
+ return copy;
+}
 const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function mountQuotes(access){
@@ -65,6 +101,13 @@ export function mountQuotes(access){
   el.value=obj[key]??'';el.oninput=()=>{obj[key]=kind==='number'?(el.value===''?'':number(el.value)):el.value;
    if(obj===q||q.rows.includes(obj))quoteDirty=true;
    refreshTotals()};l.append(el);parent.append(l);return el;
+ }
+ function downloadLocal(filename,content,type){
+  const url=URL.createObjectURL(new Blob([content],{type})),a=make('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ function chooseFile(parent,label,accept,onFile){
+  const input=make('input');input.type='file';input.accept=accept;input.hidden=true;input.onchange=async()=>{const file=input.files?.[0];input.value='';if(file)await onFile(file);};
+  parent.append(button(label,()=>input.click()),input);return input;
  }
  function searchField(parent,placeholder,filter){
   const input=make('input');input.type='search';input.className='eq-search';input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);input.oninput=filter;parent.append(input);return input;
@@ -168,7 +211,7 @@ export function mountQuotes(access){
  previewDialog.dir='rtl';previewDialog.setAttribute('aria-label','תצוגה מקדימה של הצעת מחיר');
  const previewPaper=make('article',null,'eq-print-paper');
  const previewActions=make('div',null,'eq-print-actions');
- previewActions.append(button('הדפסה / שמירה כ־PDF',()=>window.print(),'button primary'),
+ previewActions.append(button('שמירת PDF עם טקסט / הדפסה',()=>window.print(),'button primary'),
   button('סגירה',()=>previewDialog.close()));
  previewDialog.append(previewActions,previewPaper);
  previewDialog.addEventListener('close',()=>document.body.classList.remove('eq-print-open'));
@@ -234,7 +277,7 @@ export function mountQuotes(access){
  }
  function replaceQuote(next,dirty=false){
   if(quoteDirty&&!confirm('להחליף את ההצעה במסך? שינויים שטרם נשמרו יאבדו.'))return;
-  q=next;quoteDirty=dirty;render('quote');
+  q=next;quoteDirty=dirty;render('quote');return true;
  }
  function render(tab){
   activeTab=tab;
@@ -267,10 +310,13 @@ export function mountQuotes(access){
    const s=section('מחירון אישי'), list=make('div',null,'eq-catalog-list');
    const entries=new Map();
    const search=searchField(s,'חיפוש במחירון האישי',()=>filter());
+   const filters=grid(s);const categoryFilter=make('select');categoryFilter.setAttribute('aria-label','סינון לפי קטגוריה');const sort=make('select');sort.setAttribute('aria-label','מיון מחירון');sort.append(new Option('א–ת לפי תיאור','name'),new Option('מחיר: נמוך לגבוה','priceAsc'),new Option('מחיר: גבוה לנמוך','priceDesc'));const cLabel=make('label','קטגוריה','eq-field'),sLabel=make('label','מיון','eq-field');cLabel.append(categoryFilter);sLabel.append(sort);filters.append(cLabel,sLabel);categoryFilter.onchange=()=>filter();sort.onchange=()=>reorder();
+   function categories(){const previous=categoryFilter.value;categoryFilter.replaceChildren(new Option('כל הקטגוריות',''),...Array.from(new Set(data.catalog.map(r=>r.category?.trim()).filter(Boolean))).sort(catalogOrder.compare).map(v=>new Option(v,v)));categoryFilter.value=Array.from(categoryFilter.options).some(o=>o.value===previous)?previous:'';}
    const empty=make('p','לא נמצאו פריטים תואמים');empty.hidden=true;
-   function filter(){let count=0;for(const [item,row] of entries){row.hidden=!matchesSearch(item.name,search.value);if(!row.hidden)count++;}empty.hidden=count>0||!search.value.trim();}
+   function filter(){let count=0;for(const [item,row] of entries){row.hidden=!matchesSearch([item.name,item.category].join(' '),search.value)||!!(categoryFilter.value&&item.category?.trim()!==categoryFilter.value);if(!row.hidden)count++;}empty.hidden=count>0||(!search.value.trim()&&!categoryFilter.value);}
    function reorder(){
-    for(const item of catalogItems(data.catalog))list.append(entries.get(item));
+    const ordered=catalogItems(data.catalog);if(sort.value!=='name')ordered.sort((a,b)=>{const av=a.price===''||a.price==null?null:Number(a.price),bv=b.price===''||b.price==null?null:Number(b.price);if(av===null)return bv===null?0:1;if(bv===null)return -1;return sort.value==='priceAsc'?av-bv:bv-av;});
+    for(const item of ordered)if(entries.has(item))list.append(entries.get(item));
    }
    function addItem(item,open=false){
     const row=extra(list,item.name?.trim()||'פריט ללא תיאור');
@@ -278,23 +324,30 @@ export function mountQuotes(access){
     const title=row.querySelector('summary'), g=grid(row), name=field(g,'תיאור',item,'name');
     name.addEventListener('input',()=>{title.textContent=name.value.trim()||'פריט ללא תיאור'});
     row.addEventListener('toggle',()=>{
-     if(!row.open){reorder();filter();}
+     if(!row.open){categories();reorder();filter();}
     });
+    field(g,'קטגוריה (רשות)',item,'category');
     field(g,'יחידה',item,'unit','text',['יחידה','מטר','שעה','יום','קומפלט']);
     field(g,'מחיר מכירה',item,'price','number');field(g,'עלות פנימית',item,'cost','number');
     g.append(button('הסרה',()=>{
-     data.catalog.splice(data.catalog.indexOf(item),1);entries.delete(item);row.remove();filter();
+     data.catalog.splice(data.catalog.indexOf(item),1);entries.delete(item);row.remove();categories();filter();
     }));
     if(open){name.focus({preventScroll:true});name.scrollIntoView({block:'nearest'})}
    }
    s.append(list,empty);
-   catalogItems(data.catalog).forEach(item=>addItem(item));filter();
+   catalogItems(data.catalog).forEach(item=>addItem(item));categories();filter();
    s.append(button('+ פריט',()=>{
-    const item={name:'',unit:'יחידה',price:'',cost:''};
+    const item={name:'',category:categoryFilter.value,unit:'יחידה',price:'',cost:''};
     search.value='';data.catalog.push(item);addItem(item,true);filter();
    }),button('שמירת מחירון',()=>{
     reorder();void save({...data,catalog:catalogItems(data.catalog)});
-   },'button primary'));return;
+   },'button primary'));
+   const transfer=extra(s,'ייבוא וייצוא מחירון (Excel / CSV)');
+   transfer.append(make('p','ייצוא קובץ CSV ל־Excel. הייבוא מוסיף פריטים בלבד ואינו מחליף את המחירון הקיים. כדי לשמור בענן יש ללחוץ על שמירת מחירון.'));
+   transfer.append(button('ייצוא CSV',()=>downloadLocal('ElectroPro-catalog.csv',catalogCsv(catalogItems(data.catalog)),'text/csv;charset=utf-8')));
+   chooseFile(transfer,'ייבוא CSV','.csv,text/csv',async file=>{
+    try{if(file.size>1000000)throw Error('size');const items=importCatalogCsv(await file.text());if(activeTab!=='catalog'||busy)return;const next=mergeCatalog(data.catalog,items),added=next.length-data.catalog.length;if(!added){message('אין פריטים חדשים לייבוא.');return;}if(!confirm('להוסיף '+added+' פריטים למחירון בלי להחליף פריטים קיימים?'))return;data.catalog=next;render('catalog');message('נוספו '+added+' פריטים. לחץ על שמירת מחירון כדי לשמור בענן.');}catch{message('קובץ CSV לא תקין. השתמש בתבנית שיוצאת מהמחירון ובאותן כותרות.');}
+   });return;
   }
   if(tab==='history'){
    const s=section('הצעות שמורות');if(!data.quotes.length)s.append(make('p','אין הצעות שמורות'));
@@ -371,9 +424,12 @@ export function mountQuotes(access){
   documentStatus.setAttribute('role','status');
   const saveStatus=make('p',null,'eq-document-status');saveStatus.setAttribute('role','status');activeSaveStatus=saveStatus;
   const controls=make('div',null,'eq-controls');
-  controls.append(button('שמירת הצעת מחיר',()=>saveQuote(saveStatus),'button primary'),button('תצוגה מקדימה והדפסה',preview),
+  controls.append(button('שמירת הצעת מחיר',()=>saveQuote(saveStatus),'button primary'),button('PDF עם טקסט / תצוגה מקדימה',preview),
    button('הורדת PDF',()=>exportPdf(documentStatus,saveStatus)),button('שיתוף PDF',()=>exportPdf(documentStatus,saveStatus,true)));
   f.append(controls,saveStatus,documentStatus);
+  const recovery=extra(f,'גיבוי ושחזור טיוטה');recovery.append(make('p','קובץ גיבוי כולל פרטי הצעה ועלויות פנימיות. שמור אותו במקום פרטי. שחזור יוצר טיוטה חדשה ללא מספר הצעה ומשתמש בפרטי העסק הנוכחיים; אינו משנה הצעות שכבר נשמרו.'));
+  recovery.append(button('הורדת גיבוי טיוטה',()=>{if(!hasQuoteContent()){message('אין נתוני הצעה לגיבוי.');return;}downloadLocal('ElectroPro-quote-draft.json',JSON.stringify({schema:'electropro-quote-draft-v1',quote:q},null,2),'application/json');}));
+  chooseFile(recovery,'שחזור כטיוטה חדשה','.json,application/json',async file=>{try{if(file.size>5000000)throw Error('size');const next=restoreDraft(await file.text());if(activeTab!=='quote'||busy)return;if(replaceQuote(next,true))message('הטיוטה שוחזרה כהצעה חדשה. המספר יוקצה בשמירה.');}catch{message('קובץ גיבוי טיוטה לא תקין.');}});
  }
  function close(){panel.hidden=true;main.hidden=false}
  back.onclick=()=>{close();document.getElementById('main')?.focus()};nav.addEventListener('click',close);brand?.addEventListener('click',close);
