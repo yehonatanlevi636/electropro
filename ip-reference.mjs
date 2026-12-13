@@ -47,8 +47,8 @@ export function mountIpReference() {
     panel.style.marginBlockEnd = '17px';
     const style=el('style');style.textContent=`
 #ep-ip-reference .ep-ip-calculator{padding:16px;border-bottom:1px solid var(--line)}
-#ep-ip-reference .ep-ip-entry{display:flex;align-items:center;gap:10px;margin:10px 0}
-#ep-ip-reference .ep-ip-entry input{width:100%;min-width:0;text-align:center;font-size:20px;direction:ltr}
+#ep-ip-reference .ep-ip-entry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px;margin:10px 0}
+#ep-ip-reference .ep-ip-digit{min-width:0;display:grid;gap:6px} #ep-ip-reference .ep-ip-digit label{font-size:13px} #ep-ip-reference .ep-ip-digit select{width:100%;min-width:0;text-align:center;font-size:20px;direction:ltr;min-height:46px}
 #ep-ip-reference .ep-ip-answer{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
 #ep-ip-reference .ep-ip-answer p{margin:8px 0}
 #ep-ip-reference .ep-ip-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -61,16 +61,20 @@ export function mountIpReference() {
 #ep-ip-reference .ep-ip-table tbody{display:table-row-group!important}
 `;panel.append(style);
     const calc=el('div',null,'ep-ip-calculator');calc.append(el('h2','מחשבון דרגות הגנה IP'));
-    const label=el('label','הזן שתי ספרות הגנה או X');label.htmlFor='ep-ip-code';calc.append(label);
-    const entry=el('div',null,'ep-ip-entry'),input=el('input');input.id='ep-ip-code';input.type='text';input.autocomplete='off';input.maxLength=6;input.placeholder='65';input.value=code;entry.append(el('strong','IP'),input);calc.append(entry);
+    const entry=el('div',null,'ep-ip-entry');
+    function digit(id,title,values,value){
+      const wrap=el('div',null,'ep-ip-digit'),label=el('label',title),select=el('select');
+      label.htmlFor=id;select.id=id;for(const v of values){const o=el('option',v);o.value=v;select.append(o);}select.value=value;wrap.append(label,select);entry.append(wrap);return select;
+    }
+    const first=digit('ep-ip-first','ספרה ראשונה – מוצקים',['0','1','2','3','4','5','6','X'],code[0]);
+    const second=digit('ep-ip-second','ספרה שנייה – מים',['0','1','2','3','4','5','6','7','8','9','X'],code[1]);
+    calc.append(entry);
     const answer=el('div',null,'ep-ip-answer');answer.setAttribute('aria-live','polite');calc.append(answer);
-    const quick=el('div',null,'ep-ip-quick');calc.append(el('p','בחירה מהירה','subtle'),quick);
-    function update(){code=input.value;const result=decodeIp(code);answer.replaceChildren();input.setAttribute('aria-invalid',String(!result));if(!result){answer.append(el('p','הזן שתי ספרות: ראשונה 0–6, שנייה 0–9, או X.'));return;}
+    function update(){code=first.value+second.value;const result=decodeIp(code);answer.replaceChildren();if(!result)return;
       answer.append(el('h3','IP'+result.code),el('p','הגנה מפני מוצקים: '+result.solid),el('p','הגנה מפני מים: '+result.water));
       if(['7','8','9'].includes(result.code[1]))answer.append(el('p','דרגת מים זו אינה מעידה בהכרח על עמידות בכל דרגות סילוני המים האחרות. יש לבדוק את סימון היצרן.','subtle'));
     }
-    input.addEventListener('input',update);
-    for(const value of ['20','44','54','55','65','66','67','68']){const button=el('button','IP'+value,'button secondary');button.type='button';button.onclick=()=>{input.value=value;update();};quick.append(button);}
+    first.addEventListener('change',update);second.addEventListener('change',update);
     update();panel.append(calc);
     const details=el('details'); details.open=expanded; details.style.cssText='border:0;padding:16px';
     const summary=el('summary','טבלת דרגות הגנה IP'); summary.style.fontSize='18px';
