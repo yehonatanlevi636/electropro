@@ -160,4 +160,21 @@ export const dashboardStyles=`
   .ep-mobile-link{font-size:10px;padding-inline:2px;line-height:1.25;text-align:center}
   .ep-mobile-link[data-destination=workspace] span{white-space:normal}
 }
+
+/* Minimal account drawer; native dialog provides focus containment. */
+.ep-side-trigger{display:grid;place-items:center;width:44px;height:44px;min-width:44px;border:1px solid #ffffff30;border-radius:10px;color:#edf6fa;background:#ffffff10;font-size:25px;line-height:1}
+.ep-side-ready .rail-bottom #theme,.ep-side-ready .rail-bottom #install,.ep-side-ready #access-logout,.ep-side-ready #access-admin{display:none!important}
+.ep-side-ready .access-admin-bar:not(:has(#access-update:not([hidden]))){display:none!important}
+.ep-side-drawer{position:fixed;inset:0 auto 0 0;margin:0;width:min(310px,86vw);height:100dvh;max-height:none;max-width:none;border:0;border-radius:0 16px 16px 0;padding:18px;background:var(--panel);color:var(--ink);direction:rtl;box-shadow:12px 0 35px #0003}
+.ep-side-drawer::backdrop{background:#07152288}
+.ep-side-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line);font-size:21px}
+.ep-side-close{background:var(--raised);color:var(--ink);border-radius:9px;width:44px;height:44px;font-size:26px}
+.ep-side-rows{display:grid;gap:5px;padding-top:12px}
+.ep-side-row{display:flex;align-items:center;gap:12px;text-align:right;min-height:52px;padding:10px;border-radius:9px;background:transparent;color:var(--ink);font-weight:600}
+.ep-side-row:hover{background:var(--raised)}
+.ep-side-icon{width:30px;text-align:center;font-size:22px;color:var(--accent-ink)}
+.ep-side-logout{border-top:1px solid var(--line);margin-top:10px;color:var(--bad)}
+.ep-side-logout .ep-side-icon{color:var(--bad)}
+@media(max-width:850px){.ep-side-ready .rail{position:relative}.ep-side-ready .rail-bottom{margin-inline-start:auto}.ep-side-trigger{position:absolute;left:14px;top:12px}.ep-side-ready .rail{padding-left:65px}}
+@media print{.ep-side-trigger,.ep-side-drawer{display:none!important}}
 `;

@@ -1,4 +1,4 @@
-const version = 'v2.4.15-workspace-20261213';
+const version = 'v2.4.16-side-menu-20261213';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;

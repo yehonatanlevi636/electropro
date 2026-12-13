@@ -94,7 +94,7 @@ async function start(member, offline = false) {
   const openShortCircuit=mountShortCircuit({access,track,getMember:()=>currentMember});
   mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin,openShortCircuit});
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.15';
+  releaseLabel.textContent='גרסה 2.4.16';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
