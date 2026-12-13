@@ -5,7 +5,7 @@ export function mobileDestination({route='',category='',panel='',panelOrigin='' 
   if(panel==='short')return panelOrigin==='saved'?'more':'calc';
   if(panel==='quote')return 'quote';
   const page=route.replace(/^#/,'').split('/')[0];
-  if(!page||page==='dashboard')return ({calc:'calc',business:'quote',saved:'more'})[category]||'home';
+  if(!page||page==='dashboard')return ({calc:'calc',workspace:'workspace',business:'quote',saved:'more'})[category]||'home';
   if(['circuits','voltage','current','breaker'].includes(page))return 'calc';
   if(page==='saved')return 'more';
   if(page==='report')return 'quote';
@@ -60,6 +60,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
   }
   mobileItem('home','ראשי','M3 10 12 3l9 7v10h-6v-7H9v7H3z',()=>goHome(()=>{element('ep-home')?.querySelector('.ep-category-back')?.click();window.scrollTo({top:0});}));
   mobileItem('calc','חישובים','M5 3h14v18H5zM8 7h8M8 11h1m6 0h1m-8 4h1m6 0h1',()=>goHome(()=>element('ep-home')?.querySelector('[data-category="calc"]')?.click()));
+  mobileItem('workspace','סביבת עבודה','M3 4h18v16H3zM3 9h18M9 9v11',()=>goHome(()=>element('ep-home')?.querySelector('[data-workspace-open]')?.click()));
   mobileItem('quote','עסק','M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',()=>{if(document.querySelector('.eq-panel:not(.ep-sc):not([hidden])'))return;goHome(()=>element('ep-home')?.querySelector('[data-category="business"]')?.click());});
   mobileItem('more','שמורים','M4 6h16M4 12h16M4 18h16',()=>goHome(()=>element('ep-home')?.querySelector('[data-category="saved"]')?.click()));
   workspace.append(mobile);
@@ -90,8 +91,8 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     old?.remove();signature=next;
     const section=make('section','ep-home');section.id='ep-home';section.setAttribute('aria-labelledby','ep-home-title');
     const welcome=make('div','ep-home-welcome');
-    welcome.append(make('h1',null,'סביבת העבודה'),make('p',null,'כלי תכנון חשמל וניהול עסקי'));
-    const personalize=make('button','ep-home-personalize','התאמה אישית');personalize.type='button';personalize.setAttribute('aria-pressed','false');welcome.append(personalize);
+    welcome.append(make('h1',null,'סביבת העבודה'),make('p',null,'פרויקט פעיל ונתוני בקרה'));
+    const personalize=make('button','ep-home-personalize','התאמה אישית');personalize.type='button';personalize.setAttribute('aria-pressed','false');
     if(projects){
       const box=make('div','ep-home-select'), l=make('label',null,'פרויקט פעיל');l.htmlFor='ep-home-project-select';
       const select=make('select');select.id='ep-home-project-select';
@@ -100,27 +101,39 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
       select.onchange=()=>{projects.value=select.value;projects.dispatchEvent(new Event('change',{bubbles:true}));};
       box.append(l,select);welcome.append(box);
     }
-    const stats=make('div','ep-home-stats');
-    for(const [title,value] of metrics.filter(([label])=>/מעגלים בפרויקט|בדיקות פתוחות/.test(label||''))){
-      const item=make('div','ep-home-stat');item.append(make('strong',null,value||'—'),make('small',null,title));stats.append(item);
-    }
-    const start=make('button','ep-new-calc','+ חישוב חדש');start.type='button';start.onclick=()=>selectCategory('calc');welcome.append(start);
-    section.append(welcome);
+    const start=make('button','ep-new-calc','+ חישוב חדש');start.type='button';start.onclick=()=>selectCategory('calc');
+    const newProject=make('button','button secondary','+ פרויקט חדש');newProject.type='button';newProject.onclick=()=>element('new-project')?.click();
+    const projectActions=make('div','ep-workspace-actions');projectActions.append(start,newProject);welcome.append(projectActions);
+    const homeHeader=make('div','ep-home-pagehead');const homeTitle=make('h1',null,'מסך הבית');homeTitle.id='ep-home-title';homeHeader.append(homeTitle,personalize);
+    const workspaceShortcut=make('button','ep-workspace-shortcut','סביבת עבודה');workspaceShortcut.type='button';workspaceShortcut.dataset.workspaceOpen='1';workspaceShortcut.onclick=()=>selectCategory('workspace');homeHeader.append(workspaceShortcut);
+    section.append(homeHeader,welcome);
     const search=make('input','ep-home-search');search.type='search';search.placeholder='חיפוש כללי באפליקציה';search.setAttribute('aria-label',search.placeholder);search.value=searchTerm;
     const empty=make('p','ep-home-search-empty','לא נמצאו תוצאות מתאימות');empty.hidden=true;
     section.append(search,empty);
-    const entries=[]; const categories=make('div','ep-category-grid'); section.append(categories); const back=make('button','ep-category-back','חזרה לכל הכלים');back.type='button';back.onclick=()=>selectCategory('');section.append(back); function selectCategory(key){category=key;search.value='';filter();}
+    const entries=[]; const categories=make('div','ep-category-grid'); section.append(categories); const back=make('button','ep-category-back','חזרה לכל הכלים');back.type='button';back.onclick=()=>selectCategory('');section.append(back); function selectCategory(key){category=key;search.value='';filter();window.scrollTo({top:0});}
     personalize.onclick=()=>{const on=personalize.getAttribute('aria-pressed')!=='true';personalize.setAttribute('aria-pressed',String(on));section.classList.toggle('ep-home-customizing',on);personalize.textContent=on?'סיום התאמה':'התאמה אישית';};
     const normalize=v=>String(v??'').toLocaleLowerCase('he');
     function filter(){
       searchTerm=search.value;const words=normalize(searchTerm).trim().split(/\s+/), active=!!searchTerm.trim();let count=0;
       for(const item of entries){const show=(active||!!category&&item.category===category||item.node.classList.contains('ep-home-admin')&&!category)&&(!item.searchOnly||active||category==='business')&&words.every(word=>item.text.includes(word));item.node.hidden=!show;if(show)count++;}
       for(const group of section.querySelectorAll('.ep-home-section'))group.hidden=![...group.querySelectorAll('.ep-home-row')].some(n=>!n.hidden);
-      categories.hidden=active||!!category;back.hidden=!category&&!active;empty.hidden=!(active||category)||count>0;
+      const inWorkspace=category==='workspace';
+      welcome.hidden=!inWorkspace;homeHeader.hidden=inWorkspace;search.hidden=inWorkspace;
+      categories.hidden=active||!!category;back.hidden=inWorkspace||(!category&&!active);empty.hidden=inWorkspace||!(active||category)||count>0;
+      if(overview)overview.hidden=!inWorkspace;
+      const adminBlock=section.querySelector('.ep-home-admin');if(adminBlock)adminBlock.hidden=!!category||active;
+      const toolsBlock=section.querySelector('.ep-home-tools');if(toolsBlock)toolsBlock.hidden=!!category||active;
+      homeTitle.textContent=({calc:'חישובים',business:'ניהול העסק',saved:'שמורים',reference:'מידע מקצועי'})[category]||'מסך הבית';
+      section.setAttribute('aria-labelledby',inWorkspace?'ep-workspace-title':'ep-home-title');
       syncMobile('#dashboard');
     }
     search.oninput=filter;
-    welcome.querySelector('h1').id='ep-home-title';
+    welcome.querySelector('h1').id='ep-workspace-title';
+    let overview=view.querySelector(':scope > .ep-home-overview');
+    if(!overview){
+      const nodes=[...view.children].filter(n=>n.matches('.metrics,.grid-main'));
+      if(nodes.length){overview=make('details','ep-home-overview');overview.open=true;overview.append(make('summary',null,'סקירת הפרויקט ונתוני הבקרה'),...nodes);view.append(overview);}
+    }
     let grid,groupKey;
     function group(title,key,detail,symbol){groupKey=key;const tile=make('button','ep-category-tile');tile.type='button';tile.dataset.category=key;tile.append(make('span','ep-category-symbol',symbol),make('strong',null,title),make('small',null,detail));tile.onclick=()=>selectCategory(key);categories.append(tile);
       const block=make('section','ep-home-section'),head=make('div','ep-home-header');head.append(make('h2',null,title));block.append(head);
@@ -176,9 +189,8 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     function orderRows(){for(const group of section.querySelectorAll('.ep-home-grid')){const rows=[...group.children];for(const row of rows.filter(n=>n.classList.contains('ep-favorite')))group.append(row);for(const row of rows.filter(n=>!n.classList.contains('ep-favorite')))group.append(row);}}
     orderRows();
     const tools=make('div','ep-home-tools');
-    const newProject=make('button','button secondary','+ פרויקט חדש');newProject.type='button';newProject.onclick=()=>element('new-project')?.click();
     const logout=make('button','button secondary','יציאה');logout.type='button';logout.onclick=()=>element('access-logout')?.click();
-    tools.append(newProject,logout);section.append(tools);
+    tools.append(logout);section.append(tools);
     if(admin){
       const block=make('div','ep-home-admin'),copy=make('div');
       copy.append(make('strong',null,'ניהול האפליקציה'),make('small',null,'משתמשים והרשאות גישה'));
@@ -187,14 +199,6 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
       block.append(copy,btn);section.append(block);
     }
     filter();view.prepend(section);
-    if(!view.querySelector(':scope > .ep-home-overview')){
-      const nodes=[...view.children].filter(n=>n.matches('.metrics,.grid-main'));
-      if(nodes.length){
-        const details=make('details','ep-home-overview');
-        details.append(make('summary',null,'סקירת הפרויקט ונתוני הבקרה'),...nodes);
-        view.append(details);
-      }
-    }
   }
   const observer=new MutationObserver(render);
   observer.observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});

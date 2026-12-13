@@ -144,4 +144,20 @@ export const dashboardStyles=`
 .ep-category-back{margin-top:12px;padding:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:9px}
 .ep-home-personalize{position:static;margin-top:8px}
 .ep-home-active .ep-home-welcome h1{padding-inline-end:0}
+
+/* Dedicated workspace: keep original project metrics, without duplicates. */
+.ep-home-pagehead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.ep-home-pagehead h1{flex:1;margin:0;font-size:clamp(22px,3vw,28px)}
+.ep-home-pagehead .ep-home-personalize{margin:0}
+.ep-workspace-shortcut{min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--accent-ink);font-weight:650}
+.ep-workspace-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+.ep-workspace-actions .ep-new-calc{margin:0}
+.ep-home-active .ep-home-overview[hidden]{display:none!important}
+.ep-home-active .ep-home-overview .grid-main{min-width:0}
+@media(max-width:850px){
+  .ep-workspace-shortcut{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
+  .ep-mobile-nav{gap:2px;padding-inline:4px}
+  .ep-mobile-link{font-size:10px;padding-inline:2px;line-height:1.25;text-align:center}
+  .ep-mobile-link[data-destination=workspace] span{white-space:normal}
+}
 `;
