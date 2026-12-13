@@ -123,6 +123,13 @@ export function createAccess({url,publicKey}, {request = fetch, store = localSto
     return rows[0];
   }
 
+  async function shortCircuitData(row) {
+    const bearer=await token();
+    if(!current?.id)throw new AccessError(401,'session');
+    const path='/rest/v1/electropro_short_circuit';
+    if(row===undefined)return await api(path+'?user_id=eq.'+encodeURIComponent(current.id)+'&select=id,name,inputs,created_at&order=created_at.desc&limit=200',{token:bearer});
+    return await api(path,{method:'POST',token:bearer,body:{user_id:current.id,id:row.id,name:row.name,inputs:row.inputs},prefer:'return=minimal',json:false});
+  }
   async function signOut() {
     const bearer = current?.accessToken;
     generation++;
@@ -134,7 +141,7 @@ export function createAccess({url,publicKey}, {request = fetch, store = localSto
     return current?.member?.active && !current.member.needs_password && current.offlineUntil > clock() ? current.member : null;
   }
 
-  return { login,profile,admin,bundle,signOut,offlineMember,session,quotationData };
+  return { login,profile,admin,bundle,signOut,offlineMember,session,quotationData,shortCircuitData };
 }
 
 export function runtimeStore(cacheStorage, origin) {

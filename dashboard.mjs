@@ -1,6 +1,6 @@
 import { dashboardStyles } from './dashboard-styles.mjs';
 
-export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
+export function mountDashboard({workspace,adminButton,getMember,openAdmin,openShortCircuit}) {
   const element=id=>document.getElementById(id);
   const main=element('main'), nav=element('nav'), projects=element('projects');
   if (!main || !nav || main.dataset.dashboardMounted) return;
@@ -52,7 +52,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
   mobileItem('more','שמורים','M4 6h16M4 12h16M4 18h16',()=>goHome(()=>element('ep-home')?.querySelector('[data-category="saved"]')?.click()));
   workspace.append(mobile);
   function syncMobile(active){
-    const key=main.hidden?'quote':active==='#dashboard'||!active?'home':/^#(circuits|voltage|current|breaker|saved)$/.test(active)?'calc':'more';
+    const key=main.hidden?(document.querySelector('.ep-sc:not([hidden])')?'calc':'quote'):active==='#dashboard'||!active?'home':/^#(circuits|voltage|current|breaker|saved)$/.test(active)?'calc':'more';
     for(const b of mobileItems){if(b.dataset.destination===key)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
     mobileItems.find(b=>b.dataset.destination==='quote').hidden=!element('ep-quote-entry');
   }
@@ -144,6 +144,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
     };
     const business=routes.filter(n=>n.getAttribute('href')==='#report');
     group('כלי תכנון וחישוב','calc','כבלים, זרם ומבטחים','ϟ');
+    if(openShortCircuit)card('חישוב זרמי קצר והלם','קצר תלת־פאזי 400V',openShortCircuit,null,false,'Ik זרם הלם שנאי');
     for(const route of routes.filter(n=>!business.includes(n)&&!['#reference','#saved'].includes(n.getAttribute('href'))))addRoute(route);
     if(business.length||quote){
       group('ניהול העסק','business','הצעות מחיר ומסמכים','₪');
@@ -157,7 +158,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin}) {
       }
     }
     group('מידע מקצועי','reference','טבלאות ונתוני עזר','▤');for(const route of routes.filter(n=>n.getAttribute('href')==='#reference'))addRoute(route);
-    group('העבודות שלי','saved','פרויקטים וחישובים שמורים','▣');for(const route of routes.filter(n=>n.getAttribute('href')==='#saved'))addRoute(route);
+    group('העבודות שלי','saved','פרויקטים וחישובים שמורים','▣');if(openShortCircuit)card('חישובי קצר שמורים','פתיחת חישובים בחשבון',openShortCircuit,null,false);for(const route of routes.filter(n=>n.getAttribute('href')==='#saved'))addRoute(route);
     function orderRows(){for(const group of section.querySelectorAll('.ep-home-grid')){const rows=[...group.children];for(const row of rows.filter(n=>n.classList.contains('ep-favorite')))group.append(row);for(const row of rows.filter(n=>!n.classList.contains('ep-favorite')))group.append(row);}}
     orderRows();
     const tools=make('div','ep-home-tools');

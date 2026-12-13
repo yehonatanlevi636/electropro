@@ -6,6 +6,7 @@ import {mountUsageReport} from './usage-report.mjs';
 import { mountQuotes } from './quotation.mjs';
 import { adaptEngineeringRoutes } from './engineering-routes.mjs';
 import { mountIpReference } from './ip-reference.mjs';
+import {mountShortCircuit} from './short-circuit-ui.mjs';
 import { mountDashboard } from './dashboard.mjs';
 import { AccessError, createAccess, runtimeStore } from './access-client.mjs';
 
@@ -90,9 +91,10 @@ async function start(member, offline = false) {
   gate.hidden = true;
   element('workspace-skip').hidden = false;
   adminButton.hidden = member.role !== 'admin';
-  mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin});
+  const openShortCircuit=mountShortCircuit({access,track,getMember:()=>currentMember});
+  mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin,openShortCircuit});
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.9';
+  releaseLabel.textContent='גרסה 2.4.11';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
