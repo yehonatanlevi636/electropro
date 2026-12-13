@@ -79,7 +79,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     heading('האפליקציה');
     const update=element('access-update');
     menuRow('בדיקת עדכונים','↻',async()=>{if(update&&!update.hidden){closeMenu();update.click();return;}try{const reg=await navigator.serviceWorker?.getRegistration();if(!reg)throw Error('unavailable');await reg.update();info('בדיקת עדכונים',['הסתיימה בדיקת שרת העדכונים. אם קיימת גרסה חדשה, תופיע הודעת עדכון.']);}catch{info('בדיקת עדכונים',['לא ניתן לבדוק עדכונים כרגע. בדוק את החיבור לאינטרנט.']);}});
-    menuRow('מידע ועזרה','ⓘ',()=>info('מידע ועזרה',['ElectroPro — כלי תכנון חשמל במתח נמוך.','גרסה 2.4.20','לסיוע בחשבון או בחישובים פנה למנהל האפליקציה.','תוצאות חישוב דורשות אימות מקצועי.']));
+    menuRow('מידע ועזרה','ⓘ',()=>info('מידע ועזרה',['ElectroPro — כלי תכנון חשמל במתח נמוך.','גרסה 2.4.21','לסיוע בחשבון או בחישובים פנה למנהל האפליקציה.','תוצאות חישוב דורשות אימות מקצועי.']));
     const logout=menuRow('יציאה מהחשבון','↪',()=>{closeMenu();if(confirm('לצאת מהחשבון?'))element('access-logout')?.click();});logout.classList.add('ep-side-logout');
   }
   closeButton.onclick=closeMenu;drawer.addEventListener('click',e=>{if(e.target===drawer)closeMenu();});drawer.addEventListener('close',()=>{menuButton.setAttribute('aria-expanded','false');menuButton.focus();});
