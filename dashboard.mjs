@@ -144,7 +144,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     };
     const business=routes.filter(n=>n.getAttribute('href')==='#report');
     group('כלי תכנון וחישוב','calc','כבלים, זרם ומבטחים','ϟ');
-    if(openShortCircuit)card('חישוב זרמי קצר והלם','קצר תלת־פאזי 400V',openShortCircuit,null,false,'Ik זרם הלם שנאי');
+    if(openShortCircuit)card('חישוב זרמי קצר והלם','סוג קצר ומתח לבחירה',openShortCircuit,null,false,'Ik זרם הלם שנאי');
     for(const route of routes.filter(n=>!business.includes(n)&&!['#reference','#saved'].includes(n.getAttribute('href'))))addRoute(route);
     if(business.length||quote){
       group('ניהול העסק','business','הצעות מחיר ומסמכים','₪');
