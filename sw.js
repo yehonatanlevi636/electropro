@@ -1,4 +1,4 @@
-const version = 'v2.4.19-ip-selectors-20261213';
+const version = 'v2.4.20-ip-design-20261213';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
