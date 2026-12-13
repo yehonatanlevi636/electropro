@@ -131,4 +131,15 @@ export const dashboardStyles=`
       .ep-home-active .rail{position:static}
     }
     @media print{.ep-home,.ep-mobile-nav{display:none!important}#protected-workspace{padding-bottom:0!important}}
-  `;
+   
+.ep-home-active .ep-home-welcome{background:#172d48;color:#fff;padding:20px;border:0}
+.ep-home-welcome h1,.ep-home-welcome p,.ep-home-select label{color:#fff}
+.ep-new-calc{display:block;margin-top:14px;background:#fff;color:#172d48;border-radius:10px;padding:12px 18px;font-weight:700}
+.ep-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.ep-category-tile{display:flex;flex-direction:column;align-items:flex-start;text-align:start;gap:8px;min-height:122px;padding:15px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px}
+.ep-category-tile small{color:var(--muted);font-size:12px}
+.ep-category-symbol{background:var(--accent-soft);color:var(--accent-ink);border-radius:10px;padding:5px 12px;font-size:22px}
+.ep-category-back{margin-top:12px;padding:10px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:9px}
+.ep-home-personalize{position:static;margin-top:8px}
+.ep-home-active .ep-home-welcome h1{padding-inline-end:0}
+`;
