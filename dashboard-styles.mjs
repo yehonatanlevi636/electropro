@@ -177,4 +177,9 @@ export const dashboardStyles=`
 .ep-side-logout .ep-side-icon{color:var(--bad)}
 @media(max-width:850px){.ep-side-ready .rail{position:relative}.ep-side-ready .rail-bottom{margin-inline-start:auto}.ep-side-trigger{position:absolute;left:14px;top:12px}.ep-side-ready .rail{padding-left:65px}}
 @media print{.ep-side-trigger,.ep-side-drawer{display:none!important}}
+
+.ep-side-drawer{overflow-y:auto;overscroll-behavior:contain}
+.ep-side-label{color:var(--muted);font-size:12px;font-weight:650;padding:12px 10px 4px;border-top:1px solid var(--line);margin-top:6px}
+.ep-side-label:first-child{border-top:0;margin-top:0}
+.ep-side-info{font-size:14px;overflow-wrap:anywhere;line-height:1.6;padding:0 10px;color:var(--ink)}
 `;

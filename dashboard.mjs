@@ -60,9 +60,26 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
   function closeMenu(){if(drawer.open)drawer.close();}
   function menuRow(title,symbol,action){const b=make('button','ep-side-row');b.type='button';const ico=make('span','ep-side-icon',symbol);ico.setAttribute('aria-hidden','true');b.append(ico,make('span',null,title));b.onclick=action;menuRows.append(b);return b;}
   const isAdmin=()=>{const m=getMember();return m?.role==='admin'&&m.active===true&&!m.needs_password;};
-  function fillMenu(){menuRows.replaceChildren();menuRow(customizing?'סיום התאמה אישית':'התאמה אישית','⚙',()=>{closeMenu();goHome(()=>{customizing=!customizing;const home=element('ep-home');home?.classList.toggle('ep-home-customizing',customizing);if(customizing)home?.querySelector('[data-category="calc"]')?.click();});});
-    if(isAdmin())menuRow('ניהול משתמשים','♙',()=>{closeMenu();if(isAdmin())void openAdmin();});
-    const update=element('access-update');if(update&&!update.hidden)menuRow('עדכון זמין','↻',()=>{closeMenu();update.click();});
+  const heading=t=>menuRows.append(make('div','ep-side-label',t));
+  function info(title,lines){menuRows.replaceChildren();heading(title);for(const line of lines)menuRows.append(make('p','ep-side-info',line));menuRow('חזרה לתפריט','‹',fillMenu);}
+  function adminView(target){closeMenu();goHome(async()=>{if(!isAdmin())return;await openAdmin();if(target==='usage')element('access-usage-report')?.scrollIntoView({block:'start'});if(target==='storage'){const root=element('access-usage-report');const h=[...(root?.querySelectorAll('h4')||[])].find(n=>n.textContent.includes('נפח מסד הנתונים'));(h||root)?.scrollIntoView({block:'start'});}});}
+  function fillMenu(){
+    menuRows.replaceChildren();heading('החשבון וההעדפות שלי');
+    menuRow('פרטים אישיים','♙',()=>{const m=getMember();info('פרטים אישיים',[m?.email||'כתובת לא זמינה',isAdmin()?'סוג חשבון: מנהל':'סוג חשבון: משתמש','לשינוי פרטי החשבון יש לפנות למנהל.']);});
+    menuRow('שינוי סיסמה','🔑',()=>info('שינוי סיסמה',['שינוי ואיפוס סיסמה מתבצעים כרגע דרך מנהל האפליקציה בלבד.','פנה למנהל בערוץ שבו קיבלת את ההזמנה.']));
+    menuRow(customizing?'סיום התאמה אישית':'התאמה אישית','⚙',()=>{closeMenu();goHome(()=>{customizing=!customizing;const home=element('ep-home');home?.classList.toggle('ep-home-customizing',customizing);if(customizing)home?.querySelector('[data-category="calc"]')?.click();});});
+    menuRow(document.documentElement.dataset.theme==='dark'?'מצב בהיר':'מצב כהה','☾',()=>{element('theme')?.click();fillMenu();});
+    if(isAdmin()){
+      heading('ניהול המערכת · מנהל בלבד');
+      menuRow('ניהול משתמשים','♙',()=>adminView('members'));
+      menuRow('סטטיסטיקות שימוש','▥',()=>adminView('usage'));
+      menuRow('מצב אחסון','▤',()=>adminView('storage'));
+      menuRow('מרכז אבטחת מידע','⛨',()=>{if(isAdmin())info('מרכז אבטחת מידע',['הגישה לניהול מוגבלת למנהל.','נתוני חשבון נשמרים לפי הרשאות השרת.','בדיקת אבטחה, סריקת קוד וגיבויים מתבצעים בכלי הניהול במחשב.','זהו מסך מידע, לא סריקת אבטחה בזמן אמת.']);});
+    }
+    heading('האפליקציה');
+    const update=element('access-update');
+    menuRow('בדיקת עדכונים','↻',async()=>{if(update&&!update.hidden){closeMenu();update.click();return;}try{const reg=await navigator.serviceWorker?.getRegistration();if(!reg)throw Error('unavailable');await reg.update();info('בדיקת עדכונים',['הסתיימה בדיקת שרת העדכונים. אם קיימת גרסה חדשה, תופיע הודעת עדכון.']);}catch{info('בדיקת עדכונים',['לא ניתן לבדוק עדכונים כרגע. בדוק את החיבור לאינטרנט.']);}});
+    menuRow('מידע ועזרה','ⓘ',()=>info('מידע ועזרה',['ElectroPro — כלי תכנון חשמל במתח נמוך.','גרסה 2.4.17','לסיוע בחשבון או בחישובים פנה למנהל האפליקציה.','תוצאות חישוב דורשות אימות מקצועי.']));
     const logout=menuRow('יציאה מהחשבון','↪',()=>{closeMenu();if(confirm('לצאת מהחשבון?'))element('access-logout')?.click();});logout.classList.add('ep-side-logout');
   }
   closeButton.onclick=closeMenu;drawer.addEventListener('click',e=>{if(e.target===drawer)closeMenu();});drawer.addEventListener('close',()=>{menuButton.setAttribute('aria-expanded','false');menuButton.focus();});
