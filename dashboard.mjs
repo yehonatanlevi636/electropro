@@ -46,7 +46,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',path);svg.append(p);
     b.append(svg,make('span',null,title));b.onclick=action;mobile.append(b);mobileItems.push(b);
   }
-  mobileItem('home','ראשי','M3 10 12 3l9 7v10h-6v-7H9v7H3z',()=>goHome(()=>window.scrollTo({top:0})));
+  mobileItem('home','ראשי','M3 10 12 3l9 7v10h-6v-7H9v7H3z',()=>goHome(()=>{element('ep-home')?.querySelector('.ep-category-back')?.click();window.scrollTo({top:0});}));
   mobileItem('calc','חישובים','M5 3h14v18H5zM8 7h8M8 11h1m6 0h1m-8 4h1m6 0h1',()=>goHome(()=>element('ep-home')?.querySelector('[data-category="calc"]')?.click()));
   mobileItem('quote','עסק','M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',()=>{if(document.querySelector('.eq-panel:not([hidden])'))return;goHome(()=>element('ep-home')?.querySelector('[data-category="business"]')?.click());});
   mobileItem('more','שמורים','M4 6h16M4 12h16M4 18h16',()=>goHome(()=>element('ep-home')?.querySelector('[data-category="saved"]')?.click()));
@@ -68,7 +68,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     if(main.hidden)return;
     const routes=[...nav.querySelectorAll('a[href],button')].filter(n=>!n.hidden&&!n.disabled&&label(n)&&!isHome(n)&&!/ניהול משתמשים|הצעות מחיר|יציאה/.test(label(n)));
     const quote=element('ep-quote-entry');
-    const admin=getMember()?.role==='admin'&&!adminButton.hidden;
+    const admin=getMember()?.role==='admin'&&getMember()?.active===true&&!getMember()?.needs_password;
     const project=projects?.selectedOptions[0]?.textContent||'לא נבחר פרויקט';
     const choices=projects?[...projects.options].map(o=>[o.value,o.textContent]):[];
     const metrics=[...view.querySelectorAll('.metrics .metric')].map(n=>[n.querySelector('.metric-head span')?.textContent,n.querySelector('.value')?.textContent]);
@@ -169,8 +169,8 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
       const block=make('div','ep-home-admin'),copy=make('div');
       copy.append(make('strong',null,'ניהול האפליקציה'),make('small',null,'משתמשים והרשאות גישה'));
       const btn=make('button','button secondary','ניהול משתמשים');btn.type='button';
-      btn.onclick=()=>{if(getMember()?.role==='admin'&&!adminButton.hidden)void openAdmin();};
-      block.append(copy,btn);section.append(block);entries.push({node:block,text:normalize('ניהול האפליקציה משתמשים הרשאות גישה ניהול משתמשים'),searchOnly:false});
+      btn.onclick=()=>{const m=getMember();if(m?.role==='admin'&&m.active===true&&!m.needs_password)void openAdmin();};
+      block.append(copy,btn);section.append(block);
     }
     filter();view.prepend(section);
     if(!view.querySelector(':scope > .ep-home-overview')){

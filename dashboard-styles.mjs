@@ -34,8 +34,10 @@ export const dashboardStyles=`
     @media(min-width:601px){.ep-home-active .ep-home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:600px){.ep-home-active .rail-bottom .rail-action span{display:none}.ep-home-active .rail{padding:10px 14px}.ep-home-active .ep-home-card{min-height:108px}}
 
-    .ep-home-active .top,#ep-quote-entry,#access-admin{display:none!important}
-    .access-admin-bar:not(:has(#access-update:not([hidden]))){display:none!important}
+    .ep-home-active .top,#ep-quote-entry{display:none!important}
+    .ep-home-active:has(.ep-home-admin) #access-admin{display:none!important}
+    .access-admin-bar:not(:has(#access-update:not([hidden]))):not(:has(#access-admin:not([hidden]))){display:none!important}
+    .ep-home-active:has(.ep-home-admin) .access-admin-bar:not(:has(#access-update:not([hidden]))){display:none!important}
     .ep-home-active main{padding-top:20px}
     .ep-home-active main>.view>.hero{display:none}
     .ep-home-welcome{background:linear-gradient(120deg,#112131,#1b4350);color:#fff;border-radius:16px;padding:22px;margin-bottom:20px;box-shadow:var(--shadow)}

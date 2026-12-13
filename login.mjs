@@ -94,7 +94,7 @@ async function start(member, offline = false) {
   const openShortCircuit=mountShortCircuit({access,track,getMember:()=>currentMember});
   mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin,openShortCircuit});
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.12';
+  releaseLabel.textContent='גרסה 2.4.13';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
@@ -403,7 +403,7 @@ function showTemporaryPassword(account) {
 
 async function openAdmin() {
   if(location.hash!=='#dashboard'&&location.hash!=='')return;
-  if (currentMember?.role !== 'admin') return;
+  if (currentMember?.role !== 'admin'||!currentMember.active||currentMember.needs_password) return;
   if (!adminDialog.open) adminDialog.showModal();
   await loadMembers();
   if(currentMember?.role==='admin'&&adminDialog.open)void usageReport.load();
