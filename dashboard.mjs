@@ -126,7 +126,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     old?.remove();signature=next;
     const section=make('section','ep-home');section.id='ep-home';section.setAttribute('aria-labelledby','ep-home-title');
     const welcome=make('div','ep-home-welcome');
-    welcome.append(make('h1',null,'סביבת העבודה'),make('p',null,'פרויקט פעיל ונתוני בקרה'));
+    welcome.append(make('h1',null,'סביבת העבודה'));
     section.classList.toggle('ep-home-customizing',customizing);
     if(projects){
       const box=make('div','ep-home-select'), l=make('label',null,'פרויקט פעיל');l.htmlFor='ep-home-project-select';
