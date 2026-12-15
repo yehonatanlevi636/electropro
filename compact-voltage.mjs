@@ -1,0 +1,97 @@
+// ElectroPro 2.4.24: presentation only; keep the protected engine and its live controls.
+export function mountCompactVoltage(){
+ const main=document.getElementById('main');if(!main)return;
+ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+ const normalize=t=>String(t??'').replace(/\s+/g,' ').trim();
+ const key='ep-voltage-page-size:'+String(globalThis.electroProWorkspace?.id??'device');
+ let size=5;try{const n=Number(localStorage.getItem(key));if([5,10,20].includes(n))size=n}catch{}
+ let page=0,filter='all',table=null,rows=[],columns=[],ui=null,project=null,scheduled=false;
+ function status(row){
+  const cell=row.cells[columns[2]],mark=cell?.querySelector('.status');
+  if(mark?.classList.contains('fail'))return 'fail';
+  if(mark?.classList.contains('pending'))return 'pending';
+  const t=normalize(cell?.textContent);
+  if(/^(?:✓\s*)?(?:תקין|תקינה|עבר|עברו|כל הבדיקות תקינות|תקין בכל הבדיקות)$/.test(t))return 'pass';
+  if(/חריגה|נכשל|לא תקין|לא עומד|כשל/.test(t))return 'fail';
+  return 'pending';
+ }
+ function button(t,cls,action){const b=el('button',cls,t);b.type='button';b.addEventListener('click',action);return b}
+ function paint(){
+  if(!ui||!table?.isConnected)return;
+  const eligible=rows.filter(r=>filter==='all'||status(r)===filter);
+  const total=eligible.length,pages=Math.max(1,Math.ceil(total/size));page=Math.max(0,Math.min(page,pages-1));
+  const visible=new Set(eligible.slice(page*size,(page+1)*size));
+  for(const r of rows){r.classList.toggle('ep-v-hidden',!visible.has(r));r.dataset.epStatus=status(r);}
+  for(const [type,b] of Object.entries(ui.metrics)){
+   const count=type==='all'?rows.length:rows.filter(r=>status(r)===type).length;
+   b.firstElementChild.textContent=String(count);
+   b.classList.toggle('selected',filter===type);b.setAttribute('aria-pressed',String(filter===type));
+   if(type==='pending')b.hidden=count===0&&filter!=='pending';
+  }
+  ui.range.textContent=total?(page*size+1)+'–'+Math.min((page+1)*size,total)+' מתוך '+total:'0 מעגלים';
+  ui.page.textContent=(page+1)+' / '+pages;ui.prev.disabled=page===0;ui.next.disabled=page>=pages-1;
+  ui.jump.max=String(pages);ui.jump.value=String(page+1);ui.empty.hidden=total!==0||rows.length===0;
+ }
+ function build(t,idx){
+  const panel=t.closest('.panel');if(!panel)return;
+  table=t;columns=idx;rows=[];
+  t.classList.add('ep-voltage-table');t.closest('.table-scroll')?.classList.add('ep-voltage-scroll');
+  const wrap=el('div','ep-v-metrics'),metrics={};
+  for(const [type,label] of [['all','מעגלים'],['pass','תקינים'],['fail','חריגות'],['pending','ממתינים / חלקי']]){
+   const b=button('', 'ep-v-metric '+type,()=>{filter=type;page=0;paint()});b.append(el('strong',null,'0'),el('span',null,label));wrap.append(b);metrics[type]=b;
+  }
+  const bar=el('div','ep-v-paging'),range=el('span','ep-v-range'),nav=el('div','ep-v-nav');
+  const prev=button('‹','button secondary',()=>{page--;paint()}),next=button('›','button secondary',()=>{page++;paint()});
+  prev.setAttribute('aria-label','עמוד קודם');next.setAttribute('aria-label','עמוד הבא');
+  const pageLabel=el('span','ep-v-page'),jump=el('input','ep-v-jump');jump.type='number';jump.min='1';jump.step='1';jump.setAttribute('aria-label','מעבר לעמוד');jump.addEventListener('change',()=>{page=Math.max(0,Math.trunc(Number(jump.value)||1)-1);paint()});
+  nav.append(prev,pageLabel,next,jump);
+  const sel=el('select','ep-v-size');sel.setAttribute('aria-label','מעגלים בעמוד');for(const n of [5,10,20])sel.append(new Option(n+' בעמוד',String(n)));sel.value=String(size);sel.addEventListener('change',()=>{size=Number(sel.value);page=0;try{localStorage.setItem(key,String(size))}catch{}paint()});
+  bar.append(range,nav,sel);
+  const empty=el('p','ep-v-empty','לא נמצאו מעגלים בסינון זה');empty.hidden=true;
+  panel.before(wrap);(t.closest('.table-scroll')||t).after(empty,bar);
+  ui={metrics,range,page:pageLabel,prev,next,jump,empty,wrap,bar};
+ }
+ function reset(){ui?.wrap.remove();ui?.bar.remove();ui?.empty.remove();table=null;ui=null;rows=[];page=0;filter='all'}
+ function refresh(){
+  scheduled=false;
+  if(location.hash!=='#voltage'){if(table)reset();return}
+  const activeProject=document.getElementById('projects')?.value;
+  if(project!==activeProject){project=activeProject;page=0;filter='all'}
+  // Identify only the actual circuit table, never a report or the quick calculator.
+  let found=null,idx=null;
+  for(const t of main.querySelectorAll('table')){
+   const heads=[...(t.tHead?.rows[0]?.cells||t.querySelectorAll('thead th'))].map(c=>normalize(c.textContent));
+   const name=heads.findIndex(s=>s==='מעגל'||s==='שם מעגל'||s==='שם המעגל');
+   const voltage=heads.findIndex(s=>/מפל\s*מתח/.test(s)||/^מפל מקומי/.test(s));
+   const state=heads.findIndex(s=>/מצב\s*בדיקות|סטטוס|תקינות|^מצב$|^בדיקות$/.test(s));
+   const action=heads.findIndex(s=>/פעול|^עריכה$/.test(s));
+   if([name,voltage,state,action].every(i=>i>=0)&&new Set([name,voltage,state,action]).size===4){found=t;idx=[name,voltage,state,action];break}
+  }
+  if(!found){if(table)reset();return}
+  if(table!==found){const oldPage=page,oldFilter=filter;reset();page=oldPage;filter=oldFilter;build(found,idx)}
+  if(!ui)return;
+  const nextRows=[...found.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>Math.max(...idx));
+  if(nextRows.length===rows.length&&nextRows.every((r,i)=>r===rows[i]))return;
+  rows=nextRows;columns=idx;
+  const header=found.tHead?.rows[0];if(header)for(const [i,c] of [...header.cells].entries()){
+   c.classList.toggle('ep-v-extra',!idx.includes(i));
+   if(idx.includes(i)){c.dataset.epCol=['name','voltage','state','action'][idx.indexOf(i)];if(i===idx[1])c.textContent='מפל מתח';if(i===idx[2])c.textContent='מצב בדיקות';if(i===idx[3])c.textContent='פעולה';}
+  }
+  for(const row of rows){
+   for(const [i,c] of [...row.cells].entries()){c.classList.toggle('ep-v-extra',!idx.includes(i));if(idx.includes(i))c.dataset.epCol=['name','voltage','state','action'][idx.indexOf(i)]}
+   const action=row.cells[idx[3]];
+   if(!action.querySelector('.ep-v-actions')&&action.querySelector('a,button')){
+    const details=el('details','ep-v-actions'),summary=el('summary',null,'⋮');summary.setAttribute('aria-label','פעולות למעגל');
+    const content=el('div','ep-v-action-content');content.append(...action.childNodes);details.append(summary,content);action.append(details);
+    summary.addEventListener('click',()=>{for(const d of found.querySelectorAll('.ep-v-actions[open]'))if(d!==details)d.open=false});
+   }
+  }
+  paint();
+ }
+ function schedule(){if(!scheduled){scheduled=true;queueMicrotask(refresh)}}
+ new MutationObserver(schedule).observe(main,{childList:true,subtree:true});
+ main.addEventListener('input',e=>{if(e.target.matches('.filters input,.filters select')){page=0;filter='all';schedule()}});
+ main.addEventListener('change',e=>{if(e.target.matches('.filters input,.filters select')){page=0;filter='all';schedule()}});
+ document.getElementById('projects')?.addEventListener('change',()=>{page=0;filter='all';schedule()});
+ addEventListener('hashchange',()=>{page=0;filter='all';schedule()});refresh();
+}
