@@ -13,6 +13,7 @@ export function mountCompactVoltage(){
   const t=normalize(cell?.textContent);
   if(/^(?:✓\s*)?(?:תקין|תקינה|עבר|עברו|כל הבדיקות תקינות|תקין בכל הבדיקות)$/.test(t))return 'pass';
   if(/חריגה|נכשל|לא תקין|לא עומד|כשל/.test(t))return 'fail';
+  if(mark&&!/חסר|חלקי|ממתין|טרם|לא נבדק|נדרש/.test(t))return 'pass';
   return 'pending';
  }
  function button(t,cls,action){const b=el('button',cls,t);b.type='button';b.addEventListener('click',action);return b}
@@ -52,8 +53,20 @@ export function mountCompactVoltage(){
   ui={metrics,range,page:pageLabel,prev,next,jump,empty,wrap,bar};
  }
  function reset(){ui?.wrap.remove();ui?.bar.remove();ui?.empty.remove();table=null;ui=null;rows=[];page=0;filter='all'}
+ function tidyHeadings(){
+  for(const header of main.querySelectorAll('.section-title')){
+   const title=header.querySelector('h1');if(!title)continue;
+   for(const p of header.querySelectorAll('p')){
+    if(p.closest('details')||p.querySelector('a,button,input,select')||!normalize(p.textContent))continue;
+    const t=normalize(p.textContent);
+    if(/אזהרה|אומדן|מגבל|תקן|חובה|יש לאמת|לא ניתן|לא מחליף|לא כולל|אינו/.test(t))continue;
+    if(/^(בחר מעגל קיים|עריכה, חיפוש|כל המעגלים השמורים|ערכים נשמרים מקומית)/.test(t)){p.classList.add('ep-redundant-heading');continue}
+    const d=el('details','ep-heading-info'),summary=el('summary',null,'מידע נוסף');p.before(d);d.append(summary,p);
+   }
+  }
+ }
  function refresh(){
-  scheduled=false;
+  scheduled=false;tidyHeadings();
   if(location.hash!=='#voltage'){if(table)reset();return}
   const activeProject=document.getElementById('projects')?.value;
   if(project!==activeProject){project=activeProject;page=0;filter='all'}
@@ -68,10 +81,11 @@ export function mountCompactVoltage(){
    if([name,voltage,state,action].every(i=>i>=0)&&new Set([name,voltage,state,action]).size===4){found=t;idx=[name,voltage,state,action];break}
   }
   if(!found){if(table)reset();return}
-  if(table!==found){const oldPage=page,oldFilter=filter;reset();page=oldPage;filter=oldFilter;build(found,idx)}
+  if(table!==found){const oldPage=page,oldFilter=filter;reset();page=oldPage;filter=oldFilter;build(found,idx);delete found.dataset.epReady}
   if(!ui)return;
   const nextRows=[...found.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>Math.max(...idx));
-  if(nextRows.length===rows.length&&nextRows.every((r,i)=>r===rows[i]))return;
+  if(nextRows.length===rows.length&&nextRows.every((r,i)=>r===rows[i])&&found.dataset.epReady==='1')return;
+  found.dataset.epReady='1';
   rows=nextRows;columns=idx;
   const header=found.tHead?.rows[0];if(header)for(const [i,c] of [...header.cells].entries()){
    c.classList.toggle('ep-v-extra',!idx.includes(i));
