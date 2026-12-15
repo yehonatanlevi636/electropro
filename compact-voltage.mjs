@@ -22,7 +22,7 @@ export function mountCompactVoltage(){
   const eligible=rows.filter(r=>filter==='all'||status(r)===filter);
   const total=eligible.length,pages=Math.max(1,Math.ceil(total/size));page=Math.max(0,Math.min(page,pages-1));
   const visible=new Set(eligible.slice(page*size,(page+1)*size));
-  for(const r of rows){r.classList.toggle('ep-v-hidden',!visible.has(r));r.dataset.epStatus=status(r);}
+  for(const r of rows){r.classList.toggle('ep-v-hidden',!visible.has(r));r.dataset.epStatus=status(r);if(!visible.has(r))for(const d of r.querySelectorAll('.ep-v-actions[open]'))d.open=false;}
   for(const [type,b] of Object.entries(ui.metrics)){
    const count=type==='all'?rows.length:rows.filter(r=>status(r)===type).length;
    b.firstElementChild.textContent=String(count);
@@ -106,8 +106,8 @@ export function mountCompactVoltage(){
  }
  function schedule(){if(!scheduled){scheduled=true;queueMicrotask(refresh)}}
  new MutationObserver(schedule).observe(main,{childList:true,subtree:true});
- main.addEventListener('input',e=>{if(e.target.matches('.filters input,.filters select')){page=0;filter='all';schedule()}});
- main.addEventListener('change',e=>{if(e.target.matches('.filters input,.filters select')){page=0;filter='all';schedule()}});
+ main.addEventListener('input',e=>{if(e.target.matches('.filters input,.filters select')){page=0;filter='all';paint();schedule()}});
+ main.addEventListener('change',e=>{if(e.target.matches('.filters input,.filters select')){page=0;filter='all';paint();schedule()}});
  document.getElementById('projects')?.addEventListener('change',()=>{page=0;filter='all';schedule()});
  addEventListener('hashchange',()=>{page=0;filter='all';schedule()});refresh();
 }
