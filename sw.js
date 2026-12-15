@@ -1,11 +1,11 @@
-const version = 'v2.4.25-voltage-list-fix-20261215';
+const version = 'v2.4.26-priority-ux-20261215';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
-  './', './index.html', './style.css', './login.css?v=249', './login.mjs?v=251', './access-client.mjs', './admin-utils.mjs', './activity-client.mjs', './usage-client.mjs', './usage-report.mjs',
-  './short-circuit.mjs', './short-circuit-ui.mjs', './dashboard.mjs', './dashboard-styles.mjs', './engineering-routes.mjs', './ip-reference.mjs', './quick-voltage.mjs', './compact-voltage.mjs?v=251',
-  './quotation.mjs', './quotation-pdf.mjs', './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
+  './', './index.html', './style.css?v=252', './login.css?v=252', './login.mjs?v=252', './access-client.mjs', './admin-utils.mjs', './activity-client.mjs', './usage-client.mjs', './usage-report.mjs',
+  './short-circuit.mjs', './short-circuit-ui.mjs?v=252', './dashboard.mjs?v=252', './dashboard-styles.mjs?v=252', './engineering-routes.mjs?v=252', './app-routes.mjs?v=252', './ip-reference.mjs', './quick-voltage.mjs', './compact-voltage.mjs?v=252',
+  './quotation.mjs?v=252', './quotation-pdf.mjs', './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const urls = new Set(files.map(path => new URL(path,scope).href));
 const shell = new URL('./index.html',scope);
@@ -47,14 +47,13 @@ self.addEventListener('fetch', event => {
   if (!url.href.startsWith(scope)) return;
   if (event.request.mode === 'navigate' && isEntry(url)) {
     event.respondWith((async ()=>{
+      const cached = await (await caches.open(cacheName)).match(shell);
+      if(await isProtected(cached))return cached;
       try {
         const response = await fetch(event.request,{cache:'reload',signal:AbortSignal.timeout(3500)});
-        if (await isProtected(response)) return response;
-      } catch {
-        // Previously approved users can reopen the current sign-in shell offline.
-      }
-      const cached = await (await caches.open(cacheName)).match(shell);
-      return await isProtected(cached) ? cached : new Response('ElectroPro is temporarily unavailable.',{status:503});
+        if(await isProtected(response))return response;
+      } catch {}
+      return new Response('ElectroPro is temporarily unavailable.',{status:503});
     })());
   } else if (urls.has(url.href)) {
     event.respondWith(caches.open(cacheName).then(async cache =>

@@ -244,3 +244,19 @@ dialog::backdrop { background:#071522a5; }
 .ep-v-empty{color:var(--muted);text-align:center;font-size:12px;padding:12px}
 @media(max-width:380px){.ep-voltage-table td,.ep-voltage-table th{padding-inline:3px;font-size:10px}.ep-voltage-table td[data-ep-col=voltage]{font-size:13px}.ep-voltage-table .status{font-size:10px;padding:2px 3px}.ep-v-metrics{gap:5px}}
 @media print{.ep-v-metrics,.ep-v-paging,.ep-v-empty,.ep-heading-info{display:none!important}.ep-voltage-table tr.ep-v-hidden{display:table-row!important}.ep-voltage-table .ep-v-extra{display:table-cell!important}}
+
+/* Compact circuit tables: no clipped digits in narrow RTL view. */
+.ep-voltage-table td:first-child{min-width:0}
+.ep-voltage-table td[data-ep-col=voltage]{direction:ltr;unicode-bidi:isolate;white-space:nowrap;overflow-wrap:normal}
+.ep-voltage-table td[data-ep-col=state]{min-width:0}
+@media(max-width:850px){
+  .ep-side-ready .rail #nav{display:none!important}
+  .ep-voltage-scroll{padding-inline:0}
+  .ep-voltage-table td,.ep-voltage-table th{padding-inline:3px}
+}
+@media(max-width:420px){
+  .ep-voltage-table td[data-ep-col=voltage]{font-size:12px}
+  .ep-voltage-table [data-ep-col=name]{width:32%;padding-inline-start:5px}
+  .ep-voltage-table [data-ep-col=voltage]{width:27%}
+  .ep-voltage-table [data-ep-col=action]{width:14%}
+}

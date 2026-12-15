@@ -3,13 +3,14 @@ import {memberName,selectMembers,membersCsv,neverSignedIn} from './admin-utils.m
 import {createActivityTracker} from './activity-client.mjs';
 import {createUsageTracker,calculationMetrics} from './usage-client.mjs';
 import {mountUsageReport} from './usage-report.mjs';
-import { mountQuotes } from './quotation.mjs';
-import { adaptEngineeringRoutes } from './engineering-routes.mjs';
+import { mountQuotes } from './quotation.mjs?v=252';
+import { adaptEngineeringRoutes } from './engineering-routes.mjs?v=252';
 import { mountIpReference } from './ip-reference.mjs';
 import { mountQuickVoltage } from './quick-voltage.mjs';
-import { mountCompactVoltage } from './compact-voltage.mjs?v=251';
-import {mountShortCircuit} from './short-circuit-ui.mjs';
-import { mountDashboard } from './dashboard.mjs';
+import { mountCompactVoltage } from './compact-voltage.mjs?v=252';
+import {mountShortCircuit} from './short-circuit-ui.mjs?v=252';
+import { mountDashboard } from './dashboard.mjs?v=252';
+import {mountAppRoutes} from './app-routes.mjs?v=252';
 import { AccessError, createAccess, runtimeStore } from './access-client.mjs';
 
 const element = id => document.getElementById(id);
@@ -75,7 +76,7 @@ async function start(member, offline = false) {
     if (!source) throw new AccessError(503,'runtime');
     await cached?.write(member.id,source).catch(()=>{});
   }
-  history.replaceState(history.state,'','#dashboard');
+  if(!location.hash)history.replaceState(history.state,'','#dashboard');
   globalThis.electroProWorkspace = { id:member.id,migrateLocal:!offline && member.role === 'admin' };
   globalThis.electroProRecordCalculation=queueCalculation;
   globalThis.electroProRecordPdfRequest=()=>track('pdf');
@@ -89,16 +90,18 @@ async function start(member, offline = false) {
   track('opens',...(offline?['offline_opens']:[]));
   if(!offline){void activityTracker.sync(member.id);void usageTracker.sync(member.id);}
   workspace.inert = false;
+  element('workspace-skip').onclick=event=>{event.preventDefault();const target=workspace.querySelector('.eq-panel:not([hidden])')||element('main');target.tabIndex=-1;target.focus();};
   workspace.hidden = false;
   gate.hidden = true;
   element('workspace-skip').hidden = false;
   adminButton.hidden = member.role !== 'admin';
   const openShortCircuit=mountShortCircuit({access,track,getMember:()=>currentMember});
+  mountAppRoutes();
   mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin,openShortCircuit});
   try { mountQuickVoltage(track); } catch(error) { console.warn('ElectroPro: quick voltage unavailable',error); }
   try { mountCompactVoltage(); } catch(error) { console.warn('ElectroPro: compact voltage unavailable',error); }
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.25';
+  releaseLabel.textContent='גרסה 2.4.26';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
@@ -201,16 +204,24 @@ passwordForm.addEventListener('submit',async event=>{
   const button = passwordForm.querySelector('button[type=submit]');
   if (button.disabled) return;
   button.disabled = true;
+  const originalLabel=button.textContent;button.textContent='שומר סיסמה ונכנס…';passwordForm.setAttribute('aria-busy','true');
+  status.textContent='שומר את הסיסמה החדשה…';
+  let changed=false;
   try {
     const {currentPassword,password,confirmPassword}=Object.fromEntries(new FormData(passwordForm));
     if(password!==confirmPassword){status.textContent='הסיסמאות אינן תואמות. נסה שוב.';button.disabled=false;return;}
-    await access.admin('set-password',{currentPassword,password});
-    await start(await access.profile());
-  } catch {
-    screen('שמירת הסיסמה לא הושלמה. בדוק את הסיסמה הזמנית ואת דרישות הסיסמה החדשה.','password');
-  } finally {
-    button.disabled = false;
+    await access.admin('set-password',{currentPassword,password});changed=true;
+    status.textContent='הסיסמה נשמרה. טוען את סביבת העבודה…';
+    const member=await access.profile();
+    if(member.needs_password){screen('הסיסמה נשלחה. בדוק מחדש את מצב החשבון לפני ניסיון נוסף.');return;}
+    await start(member);
     passwordForm.reset();
+  } catch(error) {
+    if(changed){passwordForm.reset();screen('הסיסמה נשמרה אך טעינת המערכת לא הושלמה. לחץ על בדיקה מחדש.');}
+    else if(!navigator.onLine||!error.status)screen('לא ניתן היה להשלים את הבקשה. בדוק את החיבור לרשת ונסה שוב.','password');
+    else screen('שמירת הסיסמה לא הושלמה. בדוק את הסיסמה הזמנית ואת דרישות הסיסמה החדשה.','password');
+  } finally {
+    button.disabled = false;button.textContent=originalLabel;passwordForm.removeAttribute('aria-busy');
   }
 });
 
@@ -450,7 +461,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if (!persistent) return;
     if (running) updateButton.hidden = false;
-    else if (!document.activeElement?.matches('input[type=password]')) location.reload();
+    else if (!gate.querySelector('form:not([hidden]) input:focus')&&!gate.querySelector('form[aria-busy=true]')&&!gate.querySelector('button[type=submit]:disabled')) location.reload();
   });
   updateButton.onclick = () => {
     if (confirm('לפתוח את הגרסה החדשה? שמור תחילה שינויים פתוחים.')) location.reload();

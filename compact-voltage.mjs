@@ -83,7 +83,7 @@ export function mountCompactVoltage(){
  }
  function refresh(){
   scheduled=false;tidyHeadings();
-  if(location.hash!=='#voltage'){if(table)reset();return}
+  if(!['#voltage','#circuits','#breaker','#saved'].includes(location.hash)){if(table)reset();return}
   const activeProject=document.getElementById('projects')?.value;
   if(project!==activeProject){project=activeProject;page=0;filter='all'}
   // Identify only the actual circuit table, never a report or the quick calculator.
