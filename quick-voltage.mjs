@@ -43,9 +43,9 @@ export function mountQuickVoltage(track=()=>{}){
  const el=(tag,t,cls)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;if(cls)n.className=cls;return n};
  const card=el('section',null,'panel ep-quick-voltage');card.setAttribute('aria-label','מחשבון מפל מתח מהיר');
  const head=el('div',null,'qv-head'),mark=el('span','ϟ','qv-mark'),heading=el('div');
- mark.setAttribute('aria-hidden','true');heading.append(el('span','ELECTROPRO / VOLTAGE DROP','qv-kicker'),el('h2','מפל מתח מהיר'),el('p','חישוב בכבל בודד או בכבלים במקביל, ללא יצירת מעגל.'));
- head.append(mark,heading);card.append(head);
- const body=el('div',null,'qv-body'),form=el('form'),grid=el('div',null,'form-grid qv-grid');card.append(body);body.append(form);
+ mark.setAttribute('aria-hidden','true');heading.append(el('h2','מחשבון מפל מתח'));
+ const toggle=el('button',null,'qv-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','פתיחה וסגירה של מחשבון מפל מתח');toggle.append(mark,heading,el('span','＋','qv-chevron'));head.append(toggle);card.append(head);
+ const body=el('div',null,'qv-body'),form=el('form'),grid=el('div',null,'form-grid qv-grid');card.append(body);body.hidden=true;body.append(form);toggle.addEventListener('click',()=>{body.hidden=!body.hidden;toggle.setAttribute('aria-expanded',String(!body.hidden));toggle.lastElementChild.textContent=body.hidden?'＋':'−'});
  const fields={},labels={},captions={};
  function field(key,title,options,initial,min=0,parent=grid){
   const label=el('label',null,'field'),caption=el('span',title),input=el(options?'select':'input');
@@ -55,7 +55,7 @@ export function mountQuickVoltage(track=()=>{}){
  }
  const sectionOptions=[1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300,400,500,630].map(v=>[v,v]);
  const countOptions=Array.from({length:12},(_,i)=>[i+1,i+1]);
- form.append(el('h3','01 · הזנה ועומס','qv-section-title'),grid);
+ form.append(el('h3','הזנה ועומס','qv-section-title'),grid);
  field('phase','סוג הזנה',[['1','חד־פאזי · 230 V'],['3','תלת־פאזי · מאוזן'],['3u','תלת־פאזי · לא מאוזן (3P+N)']], '3');
  field('mode','שיטת חישוב',[['breaker','זרם נקוב של מבטח'],['current','זרם עבודה ידוע'],['power','הספק חשמלי פעיל']], 'breaker');
  field('amount','זרם מבטח (A)',null,'',.000001);
@@ -65,7 +65,7 @@ export function mountQuickVoltage(track=()=>{}){
  advanced.append(el('h3','זרמים ומקדמי הספק לפי פאזה','qv-section-title'));
  const phaseFields=el('div',null,'qv-phase-fields');advanced.append(phaseFields);
  for(let i=1;i<=3;i++){const row=el('div',null,'qv-phase-row');const name=el('strong','L'+i,'qv-phase-label');name.dir='ltr';row.append(name);field('i'+i,'זרם (A)',null,'',0,row);field('pf'+i,'cos φ',null,.95,.000001,row).max='1';phaseFields.append(row);}
- const cableGrid=el('div',null,'form-grid qv-grid');form.append(el('h3','02 · תצורת הכבל','qv-section-title'),cableGrid);
+ const cableGrid=el('div',null,'form-grid qv-grid');form.append(el('h3','תצורת הכבל','qv-section-title'),cableGrid);
  field('material','חומר המוליך',[['cu','נחושת'],['al','אלומיניום (אומדן)']], 'cu',0,cableGrid);
  field('configuration','מבנה הכבל',[['multi','כבל רב־גידי'],['single','מוליכים חד־גידיים']], 'multi',0,cableGrid);
  field('section','חתך לכל גיד (ממ״ר)',sectionOptions,6,0,cableGrid);
@@ -124,8 +124,8 @@ export function mountQuickVoltage(track=()=>{}){
  });
  const style=el('style');style.textContent=`
  .ep-quick-voltage{margin-block:0 17px;min-width:0}
- .qv-head{display:flex;align-items:center;gap:14px;background:linear-gradient(115deg,#102636,#17443f);color:#f0fffc;padding:20px clamp(14px,3vw,25px)}
- .qv-head h2{margin:2px 0;font-size:clamp(19px,4.5vw,25px);line-height:1.3;color:inherit}
+ .qv-head{background:linear-gradient(115deg,#102636,#17443f);color:#f0fffc;padding:0}.qv-toggle{display:flex;align-items:center;gap:10px;text-align:start;background:transparent;color:inherit;width:100%;padding:12px 14px;border:0}.qv-toggle>div{flex:1}.qv-chevron{font-size:22px}.qv-toggle .qv-mark{width:34px;height:34px;font-size:25px;border-radius:9px}
+ .qv-head h2{margin:2px 0;font-size:17px;line-height:1.3;color:inherit}
  .qv-head p{margin:4px 0 0;font-size:13px;color:#c5e0df}
  .qv-kicker{display:block;font-size:10px;font-weight:750;letter-spacing:1px;color:#8eead7;direction:ltr;text-align:right}
  .qv-mark{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:14px;background:#6ce4c8;color:#12332e;font-size:34px;font-weight:800}
@@ -152,7 +152,7 @@ export function mountQuickVoltage(track=()=>{}){
   if(location.hash!=='#voltage'){if(card.isConnected)card.remove();return;}
   if(card.parentElement===main)return;
   const panel=Array.from(main.children).find(n=>n.classList.contains('panel'));
-  if(panel)main.insertBefore(card,panel);else if(main.firstElementChild)main.firstElementChild.after(card);else main.append(card);
+  main.append(card);
  }
  new MutationObserver(render).observe(main,{childList:true});addEventListener('hashchange',render);render();
 }
