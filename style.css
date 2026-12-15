@@ -198,3 +198,49 @@ dialog::backdrop { background:#071522a5; }
 .check-reason { margin: 0 0 0.6rem; line-height: 1.5; }
 #advanced-results:not(:first-child) { margin-block-start: 0.9rem; }
 #circuit-choices { margin-block-start: 0.15rem; }
+
+/* 2.4.24: compact live voltage cards; scoped to the voltage list only. */
+.ep-redundant-heading,.access-kicker,.access-intro,.ep-home-welcome>p{display:none!important}
+.section-title h1{margin-block-end:0}
+.ep-heading-info{font-size:12px;color:var(--muted);margin-top:4px}
+.ep-heading-info summary{cursor:pointer}
+.ep-heading-info p{margin:5px 0 0}
+.ep-v-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-block:0 12px}
+.ep-v-metric{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px 4px;min-width:0;text-align:center;color:var(--muted);font-size:11px}
+.ep-v-metric strong{display:block;font-size:25px;color:var(--ink);line-height:1.25;font-variant-numeric:tabular-nums}
+.ep-v-metric.pass strong{color:var(--accent-ink)}
+.ep-v-metric.fail strong{color:var(--bad)}
+.ep-v-metric.pending strong{color:var(--warn)}
+.ep-v-metric.selected{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 -2px var(--accent)}
+.ep-voltage-scroll{overflow:visible!important;padding-inline:8px;max-width:100%}
+.ep-voltage-table{table-layout:fixed;border-collapse:separate;border-spacing:0 6px;width:100%;min-width:0!important}
+.ep-voltage-table .ep-v-extra,.ep-voltage-table tr.ep-v-hidden{display:none!important}
+.ep-voltage-table th{background:transparent;border:0;color:var(--muted);font-size:11px;white-space:normal}
+.ep-voltage-table td,.ep-voltage-table th{padding:8px 4px;text-align:center;overflow-wrap:anywhere}
+.ep-voltage-table td{border-block:1px solid var(--line);background:var(--panel);font-size:12px}
+.ep-voltage-table [data-ep-col=name]{width:35%;text-align:start;padding-inline-start:8px}
+.ep-voltage-table [data-ep-col=voltage]{width:24%;font-variant-numeric:tabular-nums}
+.ep-voltage-table td[data-ep-col=voltage]{font-weight:800;font-size:15px}
+.ep-voltage-table [data-ep-col=state]{width:27%}
+.ep-voltage-table [data-ep-col=action]{width:14%}
+.ep-voltage-table td:first-of-type{border-inline-start:3px solid var(--accent);border-start-start-radius:9px;border-end-start-radius:9px}
+.ep-voltage-table tr[data-ep-status=fail] td:first-of-type{border-inline-start-color:var(--bad)}
+.ep-voltage-table tr[data-ep-status=pending] td:first-of-type{border-inline-start-color:var(--warn)}
+.ep-voltage-table td[data-ep-col=action]{border-inline-end:1px solid var(--line);border-start-end-radius:9px;border-end-end-radius:9px}
+.ep-voltage-table .status{max-width:100%;white-space:normal;font-size:10px;line-height:1.3;padding:3px 5px;gap:3px}
+.ep-v-actions{position:relative;display:inline-block}
+.ep-v-actions summary{list-style:none;cursor:pointer;min-width:30px;min-height:36px;display:grid;place-items:center;font-size:23px;color:var(--muted)}
+.ep-v-actions summary::-webkit-details-marker{display:none}
+.ep-v-action-content{position:absolute;inset-inline-end:0;top:100%;z-index:12;min-width:125px;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 18px #0002;display:grid;gap:5px}
+.ep-v-action-content button,.ep-v-action-content a{white-space:normal;min-height:34px}
+.panel:has(.ep-voltage-table){overflow:visible}
+.ep-v-paging{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:9px 10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.ep-v-nav{display:flex;align-items:center;gap:4px;direction:rtl}
+.ep-v-nav .button{min-height:32px;min-width:30px;padding:3px 7px;font-size:18px}
+.ep-v-nav .button:disabled{opacity:.35;cursor:default}
+.ep-v-jump{width:44px;min-height:32px;padding:3px;font-size:12px;direction:ltr}
+.ep-v-page{white-space:nowrap;direction:ltr}
+.ep-v-size{width:auto;min-height:32px;font-size:11px;padding:4px}
+.ep-v-empty{color:var(--muted);text-align:center;font-size:12px;padding:12px}
+@media(max-width:380px){.ep-voltage-table td,.ep-voltage-table th{padding-inline:3px;font-size:10px}.ep-voltage-table td[data-ep-col=voltage]{font-size:13px}.ep-voltage-table .status{font-size:10px;padding:2px 3px}.ep-v-metrics{gap:5px}}
+@media print{.ep-v-metrics,.ep-v-paging,.ep-v-empty,.ep-heading-info{display:none!important}.ep-voltage-table tr.ep-v-hidden{display:table-row!important}.ep-voltage-table .ep-v-extra{display:table-cell!important}}
