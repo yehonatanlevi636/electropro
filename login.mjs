@@ -96,7 +96,7 @@ async function start(member, offline = false) {
   mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin,openShortCircuit});
   try { mountQuickVoltage(track); } catch(error) { console.warn('ElectroPro: quick voltage unavailable',error); }
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.22';
+  releaseLabel.textContent='גרסה 2.4.23';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});

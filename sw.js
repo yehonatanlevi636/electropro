@@ -1,4 +1,4 @@
-const version = 'v2.4.22-quick-voltage-20261215';
+const version = 'v2.4.23-parallel-voltage-20261215';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
