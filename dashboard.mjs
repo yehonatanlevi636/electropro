@@ -1,10 +1,14 @@
-import { dashboardStyles } from './dashboard-styles.mjs';
+import { dashboardStyles } from './dashboard-styles.mjs?v=252';
+import {routePage,quoteTab,homeCategory,categoryPaths,goRoute} from './app-routes.mjs?v=252';
 
 // Map actual view and dashboard category to the bottom navigation destination.
 export function mobileDestination({route='',category='',panel='',panelOrigin='' }={}){
   if(panel==='short')return panelOrigin==='saved'?'more':'calc';
   if(panel==='quote')return 'quote';
   const page=route.replace(/^#/,'').split('/')[0];
+  if(['business','quotes','quote-history','price-list','business-profile','report'].includes(page))return 'quote';
+  if(page==='calculations'||page==='short-circuit')return 'calc';
+  if(page==='workspace')return 'workspace';if(page==='my-work')return 'more';
   if(!page||page==='dashboard')return ({calc:'calc',workspace:'workspace',business:'quote',saved:'more'})[category]||'home';
   if(['circuits','voltage','current','breaker'].includes(page))return 'calc';
   if(page==='saved')return 'more';
@@ -79,7 +83,7 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     heading('האפליקציה');
     const update=element('access-update');
     menuRow('בדיקת עדכונים','↻',async()=>{if(update&&!update.hidden){closeMenu();update.click();return;}try{const reg=await navigator.serviceWorker?.getRegistration();if(!reg)throw Error('unavailable');await reg.update();info('בדיקת עדכונים',['הסתיימה בדיקת שרת העדכונים. אם קיימת גרסה חדשה, תופיע הודעת עדכון.']);}catch{info('בדיקת עדכונים',['לא ניתן לבדוק עדכונים כרגע. בדוק את החיבור לאינטרנט.']);}});
-    menuRow('מידע ועזרה','ⓘ',()=>info('מידע ועזרה',['ElectroPro — כלי תכנון חשמל במתח נמוך.','גרסה 2.4.21','לסיוע בחשבון או בחישובים פנה למנהל האפליקציה.','תוצאות חישוב דורשות אימות מקצועי.']));
+    menuRow('מידע ועזרה','ⓘ',()=>info('מידע ועזרה',['ElectroPro — כלי תכנון חשמל במתח נמוך.','גרסה 2.4.26','לסיוע בחשבון או בחישובים פנה למנהל האפליקציה.','תוצאות חישוב דורשות אימות מקצועי.']));
     const logout=menuRow('יציאה מהחשבון','↪',()=>{closeMenu();if(confirm('לצאת מהחשבון?'))element('access-logout')?.click();});logout.classList.add('ep-side-logout');
   }
   closeButton.onclick=closeMenu;drawer.addEventListener('click',e=>{if(e.target===drawer)closeMenu();});drawer.addEventListener('close',()=>{menuButton.setAttribute('aria-expanded','false');menuButton.focus();});
@@ -93,29 +97,30 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',path);svg.append(p);
     b.append(svg,make('span',null,title));b.onclick=action;mobile.append(b);mobileItems.push(b);
   }
-  mobileItem('home','ראשי','M3 10 12 3l9 7v10h-6v-7H9v7H3z',()=>goHome(()=>{element('ep-home')?.querySelector('.ep-category-back')?.click();window.scrollTo({top:0});}));
-  mobileItem('calc','חישובים','M5 3h14v18H5zM8 7h8M8 11h1m6 0h1m-8 4h1m6 0h1',()=>goHome(()=>element('ep-home')?.querySelector('[data-category="calc"]')?.click()));
-  mobileItem('workspace','סביבת עבודה','M3 4h18v16H3zM3 9h18M9 9v11',()=>goHome(()=>element('ep-home')?.querySelector('[data-workspace-open]')?.click()));
-  mobileItem('quote','עסק','M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',()=>{if(document.querySelector('.eq-panel:not(.ep-sc):not([hidden])'))return;goHome(()=>element('ep-home')?.querySelector('[data-category="business"]')?.click());});
-  mobileItem('more','שמורים','M4 6h16M4 12h16M4 18h16',()=>goHome(()=>element('ep-home')?.querySelector('[data-category="saved"]')?.click()));
+  mobileItem('home','ראשי','M3 10 12 3l9 7v10h-6v-7H9v7H3z',()=>goRoute('dashboard'));
+  mobileItem('calc','חישובים','M5 3h14v18H5zM8 7h8M8 11h1m6 0h1m-8 4h1m6 0h1',()=>goRoute('calculations'));
+  mobileItem('workspace','סביבת עבודה','M3 4h18v16H3zM3 9h18M9 9v11',()=>goRoute('workspace'));
+  mobileItem('quote','עסק','M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',()=>goRoute('business'));
+  mobileItem('more','שמורים','M4 6h16M4 12h16M4 18h16',()=>goRoute('my-work'));
   workspace.append(mobile);
   function syncMobile(active){
-    const panel=document.querySelector('.ep-sc:not([hidden])')?'short':document.querySelector('.eq-panel:not(.ep-sc):not([hidden])')?'quote':'';
-    const key=mobileDestination({route:active||location.hash,category,panel,panelOrigin:category});
+    const key=mobileDestination({route:location.hash,category});
     for(const b of mobileItems){if(b.dataset.destination===key)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
     mobileItems.find(b=>b.dataset.destination==='quote').hidden=!element('ep-quote-entry');
   }
   function render(){
     const view=main.querySelector(':scope > .view'), old=main.querySelector('#ep-home');
     const active=nav.querySelector('[aria-current="page"]');
-    const home=active ? active.getAttribute('href')==='#dashboard' : location.hash==='#dashboard'||!location.hash;
-    main.dataset.epMode=active?.getAttribute('href')?.slice(1)||'';
+    const requestedCategory=homeCategory();
+    const home=requestedCategory!==null;
+    if(home&&category!==requestedCategory){category=requestedCategory;searchTerm='';signature='';}
+    main.dataset.epMode=routePage();
     syncMobile(active?.getAttribute('href'));
     const isHomeVisible=!!(home&&view&&!main.hidden);
     workspace.classList.toggle('ep-home-active',isHomeVisible);
     if(!home||!view){old?.remove();signature='';category='';searchTerm='';syncMobile(active?.getAttribute('href'));return;}
     if(main.hidden)return;
-    const routes=[...nav.querySelectorAll('a[href],button')].filter(n=>!n.hidden&&!n.disabled&&label(n)&&!isHome(n)&&!/ניהול משתמשים|הצעות מחיר|יציאה/.test(label(n)));
+    const routes=[...nav.querySelectorAll('a[href],button')].filter(n=>!n.hidden&&!n.disabled&&label(n)&&!isHome(n)&&n.getAttribute('href')!=='#business'&&!/ניהול משתמשים|הצעות מחיר|יציאה/.test(label(n)));
     const quote=element('ep-quote-entry');
     const admin=getMember()?.role==='admin'&&getMember()?.active===true&&!getMember()?.needs_password;
     const project=projects?.selectedOptions[0]?.textContent||'לא נבחר פרויקט';
@@ -138,14 +143,15 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
     }
     const start=make('button','ep-new-calc','+ חישוב חדש');start.type='button';start.onclick=()=>selectCategory('calc');
     const newProject=make('button','button secondary','+ פרויקט חדש');newProject.type='button';newProject.onclick=()=>element('new-project')?.click();
-    const projectActions=make('div','ep-workspace-actions');projectActions.append(start,newProject);welcome.append(projectActions);
+    const manageProject=make('button','button secondary','ניהול פרויקטים');manageProject.type='button';manageProject.dataset.action='ep-project-manage';
+    const projectActions=make('div','ep-workspace-actions');projectActions.append(start,newProject,manageProject);welcome.append(projectActions);
     const homeHeader=make('div','ep-home-pagehead');const homeTitle=make('h1',null,'מסך הבית');homeTitle.id='ep-home-title';homeHeader.append(homeTitle);
     const workspaceShortcut=make('button','ep-workspace-shortcut','סביבת עבודה');workspaceShortcut.type='button';workspaceShortcut.dataset.workspaceOpen='1';workspaceShortcut.onclick=()=>selectCategory('workspace');homeHeader.append(workspaceShortcut);
     section.append(homeHeader,welcome);
     const search=make('input','ep-home-search');search.type='search';search.placeholder='חיפוש כללי באפליקציה';search.setAttribute('aria-label',search.placeholder);search.value=searchTerm;
     const empty=make('p','ep-home-search-empty','לא נמצאו תוצאות מתאימות');empty.hidden=true;
     section.append(search,empty);
-    const entries=[]; const categories=make('div','ep-category-grid'); section.append(categories); const back=make('button','ep-category-back','חזרה לכל הכלים');back.type='button';back.onclick=()=>selectCategory('');section.append(back); function selectCategory(key){category=key;search.value='';filter();window.scrollTo({top:0});}
+    const entries=[]; const categories=make('div','ep-category-grid'); section.append(categories); const back=make('button','ep-category-back','חזרה לכל הכלים');back.type='button';back.onclick=()=>selectCategory('');section.append(back); function selectCategory(key){searchTerm='';goRoute(categoryPaths[key]||'dashboard');}
 
     const normalize=v=>String(v??'').toLocaleLowerCase('he');
     function filter(){
@@ -212,8 +218,8 @@ export function mountDashboard({workspace,adminButton,getMember,openAdmin,openSh
       group('ניהול העסק','business','הצעות מחיר ומסמכים','₪');
       for(const route of business)addRoute(route);
       if(quote){
-        card('הצעות מחיר','הצעות, מחירון ופרטי עסק',()=>element('ep-quote-entry')?.click());
-        const openTab=tab=>{const entry=element('ep-quote-entry');if(entry){entry.dataset.openTab=tab;entry.click();}};
+        card('הצעות מחיר','הצעות, מחירון ופרטי עסק',()=>goRoute('quotes'));
+        const openTab=tab=>goRoute(({catalog:'price-list',history:'quote-history',profile:'business-profile'})[tab]);
         card('מחירון אישי','חיפוש וניהול פריטי מחירון',()=>openTab('catalog'),null,true,'עבודות חומרים תעריפים');
         card('היסטוריית הצעות מחיר','פתיחת הצעות שמורות לפי לקוח או מספר',()=>openTab('history'),null,true);
         card('פרטי העסק','לוגו ופרטי עסק להצעות מחיר',()=>openTab('profile'),null,true);

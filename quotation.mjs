@@ -1,4 +1,5 @@
 import { quotationPdf } from './quotation-pdf.mjs';
+import {quoteTab,tabRoutes,goRoute} from './app-routes.mjs?v=252';
 // Quotation workspace; only mounted after authenticated calculator startup.
 const currencyFormatter=new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS'});
 const money=n=>currencyFormatter.format(Number(n));
@@ -16,7 +17,7 @@ export function totals(q,p){
 const MAX_QUOTE_NUMBER=999999999;
 const serial=v=>/^\d{1,9}$/.test(String(v??''))&&Number(v)>0?Number(v):0;
 export function nextQuotationNumber(workspace){
- const highest=(workspace.quotes||[]).reduce((max,quote)=>Math.max(max,serial(quote.number)),0);
+ const highest=[...(workspace.quotes||[]),...(workspace.deletedQuotes||[]).map(x=>x.quote)].reduce((max,quote)=>Math.max(max,serial(quote.number)),0);
  return Math.max(1,serial(workspace.nextQuoteNumber),highest+1);
 }
 export function allocateQuotationNumber(workspace,source){
@@ -30,10 +31,18 @@ export function allocateQuotationNumber(workspace,source){
  copy.number=String(n).padStart(4,'0');
  return {copy,nextQuoteNumber:n+1};
 }
+export function archiveQuotation(workspace,id){
+ const quote=workspace.quotes.find(x=>x.id===id);if(!quote)return workspace;
+ return {...workspace,quotes:workspace.quotes.filter(x=>x.id!==id),deletedQuotes:[{quote,deletedAt:new Date().toISOString()},...(workspace.deletedQuotes||[])],nextQuoteNumber:nextQuotationNumber(workspace)};
+}
+export function restoreQuotation(workspace,id){
+ const record=(workspace.deletedQuotes||[]).find(x=>x.quote.id===id);if(!record||workspace.quotes.some(x=>x.id===id))return workspace;
+ return {...workspace,quotes:[record.quote,...workspace.quotes],deletedQuotes:workspace.deletedQuotes.filter(x=>x.quote.id!==id),nextQuoteNumber:nextQuotationNumber(workspace)};
+}
 const dateFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem'});
 const today=()=>dateFormatter.format(new Date());
 const fresh=()=>({id:crypto.randomUUID(),number:'',date:today(),customer:'',phone:'',email:'',address:'',project:'',description:'',validity:'30',discount:0,vatMode:'include',expenses:0,terms:'',warranty:'',notes:'',exclusions:'',status:'טיוטה',rows:[]});
-const blank=()=>({profile:{name:'',person:'',licenseType:'',license:'',phone:'',email:'',address:'',taxId:'',type:'',vat:18,logo:''},quotes:[],catalog:[],nextQuoteNumber:1});
+const blank=()=>({profile:{name:'',person:'',licenseType:'',license:'',phone:'',email:'',address:'',taxId:'',type:'',vat:18,logo:''},quotes:[],deletedQuotes:[],catalog:[],nextQuoteNumber:1});
 const catalogOrder=new Intl.Collator('he',{numeric:true,ignorePunctuation:true});
 const catalogItems=items=>[...items].sort((a,b)=>catalogOrder.compare(a.name?.trim()||'\uffff',b.name?.trim()||'\uffff'));
 const matchesSearch=(value,query)=>query.trim().toLocaleLowerCase('he').split(/\s+/).every(word=>String(value??'').toLocaleLowerCase('he').includes(word));
@@ -87,7 +96,7 @@ export function mountQuotes(access,track=()=>{}){
  const panel=make('section',null,'eq-panel');panel.hidden=true;main.before(panel);
  let data=blank(),q=fresh(),loaded=false,busy=false,quoteDirty=false,revision=null;
  let activeTab='quote', loading;
- const top=make('div',null,'eq-top'), title=make('h1','הצעות מחיר'), back=make('button','חזרה לדשבורד','button secondary');
+ const top=make('div',null,'eq-top'), title=make('h1','הצעות מחיר'), back=make('button','חזרה לניהול העסק','button secondary');
  top.append(title,back);panel.append(top);
  const notice=make('p','', 'eq-notice');notice.setAttribute('role','status');panel.append(notice);
  const body=make('div');panel.append(body);
@@ -280,16 +289,17 @@ export function mountQuotes(access,track=()=>{}){
  }
  function replaceQuote(next,dirty=false){
   if(quoteDirty&&!confirm('להחליף את ההצעה במסך? שינויים שטרם נשמרו יאבדו.'))return;
-  q=next;quoteDirty=dirty;render('quote');return true;
+  q=next;quoteDirty=dirty;openTab('quote');return true;
  }
  function render(tab){
+  if(quoteTab()!==tab)return;
   activeTab=tab;
   body.replaceChildren();tabs.replaceChildren();
   for(const [k,l] of [['quote','הצעה בעריכה'],['history','היסטוריה'],['profile','פרטי העסק'],['catalog','מחירון אישי']]){
-   const tabButton=button(l,()=>render(k),k===tab?'button primary':'button secondary');
+   const tabButton=button(l,()=>openTab(k),k===tab?'button primary':'button secondary');
    tabButton.setAttribute('aria-pressed',String(k===tab));tabs.append(tabButton);
   }
-  if(!loaded){body.append(make('p','נדרש חיבור לאינטרנט לטעינת הנתונים.'));return}
+  if(!loaded){body.append(make('p','נדרש חיבור לאינטרנט לטעינת הנתונים.'),button('נסה שוב',()=>void sync()));return}
   if(tab==='profile'){
    const s=section('פרטי העסק שלך – נשמרים בענן'),g=grid(s),p=data.profile;
    for(const [l,k] of [['שם העסק','name'],['שם בעל המקצוע','person'],['סוג רישיון','licenseType'],['מספר רישיון','license'],['טלפון','phone'],['דוא״ל','email'],['כתובת','address'],['מספר עוסק / ח.פ.','taxId']])field(g,l,p,k);
@@ -370,10 +380,20 @@ export function mountQuotes(access,track=()=>{}){
       delete copy.business;delete copy.legacyNumber;
       replaceQuote(copy,true);
      }));
+     controls.append(button('מחיקה',async()=>{
+      if(busy||!confirm('למחוק את הצעה '+(r.number||'ללא מספר')+'? ניתן לשחזר אותה מסל המחזור.'))return;
+      if(q.id===r.id&&quoteDirty&&!confirm('ההצעה פתוחה עם שינויים שלא נשמרו. למחוק את הגרסה השמורה ולוותר על השינויים?'))return;
+      const next=archiveQuotation(data,r.id);
+      if(await save(next)){if(q.id===r.id){q=fresh();quoteDirty=false;}if(quoteTab()==='history')render('history');}
+     },'button danger'));
      item.append(summary,controls);results.append(item);
     }
    }
-   search.oninput=filter;filter();return;
+   search.oninput=filter;filter();
+   const trash=extra(s,'סל מחזור ('+data.deletedQuotes.length+')');
+   if(!data.deletedQuotes.length)trash.append(make('p','אין הצעות שנמחקו'));
+   for(const record of data.deletedQuotes){const r=record.quote,item=make('article',null,'eq-history-item');item.append(make('strong',(r.number||'ללא מספר')+' · '+(r.customer||r.project||'טיוטה')),button('שחזור',async()=>{if(busy)return;const next=restoreQuotation(data,r.id);if(await save(next)&&quoteTab()==='history')render('history');}));trash.append(item);}
+   return;
   }
   const a=section('פרטי הצעה');a.append(button('+ הצעה חדשה',()=>replaceQuote(fresh())));
   const g=grid(a);
@@ -434,24 +454,24 @@ export function mountQuotes(access,track=()=>{}){
   recovery.append(button('הורדת גיבוי טיוטה',()=>{if(!hasQuoteContent()){message('אין נתוני הצעה לגיבוי.');return;}downloadLocal('ElectroPro-quote-draft.json',JSON.stringify({schema:'electropro-quote-draft-v1',quote:q},null,2),'application/json');}));
   chooseFile(recovery,'שחזור כטיוטה חדשה','.json,application/json',async file=>{try{if(file.size>5000000)throw Error('size');const next=restoreDraft(await file.text());if(activeTab!=='quote'||busy)return;if(replaceQuote(next,true))message('הטיוטה שוחזרה כהצעה חדשה. המספר יוקצה בשמירה.');}catch{message('קובץ גיבוי טיוטה לא תקין.');}});
  }
- function close(){panel.hidden=true;main.hidden=false}
- back.onclick=()=>{close();document.getElementById('main')?.focus()};nav.addEventListener('click',close);brand?.addEventListener('click',close);
+ function openTab(tab){const route=tabRoutes[tab];if(quoteTab()===tab)render(tab);else if(route)goRoute(route);}
+ back.onclick=()=>goRoute('business');
+ addEventListener('beforeunload',event=>{if(quoteDirty||busy){event.preventDefault();event.returnValue='';}});
  async function load(){
   message('טוען נתונים…');
   try{
    const row=await access.quotationData();
    data={...blank(),...(row?.data||{})};
    data.profile={...blank().profile,...data.profile};
+   data.deletedQuotes=Array.isArray(data.deletedQuotes)?data.deletedQuotes.filter(x=>x?.quote?.id):[];
    revision=row?.updated_at??null;loaded=true;message('');
   }catch{if(navigator.onLine)track('errors_sync');message('לא ניתן לטעון נתונים. התחבר לאינטרנט ונסה שוב.')}
  }
- entry.onclick=async()=>{
-  if(location.hash!=='#dashboard'&&location.hash!=='')return;
-  main.hidden=true;panel.hidden=false;back.focus();
-  if(!loaded){
-   if(!loading)loading=load().finally(()=>{loading=null});
-   await loading;
-  }
-  if(!panel.hidden){const target=entry.dataset.openTab;delete entry.dataset.openTab;render(['quote','history','profile','catalog'].includes(target)?target:activeTab);}
- };
+ async function sync(){
+  const tab=quoteTab();panel.hidden=!tab;if(!tab)return;
+  if(!loaded){if(!loading)loading=load().finally(()=>{loading=null});await loading;}
+  if(quoteTab()===tab){render(tab);back.focus({preventScroll:true});}
+ }
+ entry.onclick=()=>{const tab=entry.dataset.openTab||'quote';delete entry.dataset.openTab;openTab(tab);};
+ addEventListener('hashchange',()=>void sync());void sync();
 }

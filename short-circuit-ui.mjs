@@ -1,10 +1,11 @@
 import {calculateFault} from './short-circuit.mjs';
+import {routePage,goRoute} from './app-routes.mjs?v=252';
 export function mountShortCircuit({access,track,getMember}){
  const main=document.getElementById('main'),nav=document.getElementById('nav');
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
  const panel=el('section',null,'eq-panel ep-sc');panel.hidden=true;main.before(panel);
- const close=()=>{if(!panel.hidden){panel.hidden=true;main.hidden=false}};
- const back=el('button','חזרה לדשבורד','button secondary');back.onclick=close;
+ const close=()=>goRoute('calculations');
+ const back=el('button','חזרה לחישובים','button secondary');back.onclick=close;
  panel.append(back,el('h1','חישוב זרמי קצר והלם'),el('p','מודל ראשוני בלבד. קצר תלת־פאזי לפי השנאי והכבל; בקצר אחר יש להזין עכבת לולאה מלאה ממקור מאומת. אינו אישור הנדסי.'));
  const form=el('form',null,'eq-card'),grid=el('div',null,'eq-grid');form.append(grid);panel.append(form);
  const fields={};
@@ -23,6 +24,7 @@ export function mountShortCircuit({access,track,getMember}){
  const pdf=el('button','הדפסה / שמירה כ-PDF','button secondary');pdf.onclick=()=>{if(!latest){status.textContent='יש לבצע חישוב תחילה';return;}const win=window.open('','_blank');if(!win){status.textContent='אפשר חלונות קופצים';return;}win.opener=null;const d=win.document;d.title='ElectroPro — חישוב קצר';d.documentElement.dir='rtl';const add=(tag,t)=>{const n=d.createElement(tag);n.textContent=t;d.body.append(n)};add('h1','ElectroPro | חישוב זרמי קצר והלם');add('p',fields.name.value);add('p','מודל ראשוני; נדרש אימות הנדסי');for(const [k,v] of Object.entries(latest.inputs))add('p',k+': '+v);add('h2','Ik: '+fmt(latest.result.ik)+' kA');add('h2','זרם הלם: '+fmt(latest.result.peak)+' kA');track('pdf');win.print();};
  panel.insertBefore(save,status);panel.insertBefore(pdf,status);
  async function load(){history.replaceChildren(el('h2','חישובי קצר שמורים'));try{const rows=await access.shortCircuitData();for(const row of rows){const b=el('button',row.name,'button secondary');b.onclick=()=>{try{for(const [k,f] of Object.entries(fields))f.value=k==='name'?row.name:(row.inputs[k]??(k==='faultType'?'3P':''));updateMode();show(row.inputs,calculateFault(row.inputs));}catch{status.textContent='חישוב שמור לא תקין';}};history.append(b);}}catch{history.append(el('p','טעינת שמורים דורשת חיבור לאינטרנט'));}}
- nav.addEventListener('click',close);window.addEventListener('hashchange',close);
- return ()=>{if(!getMember()?.id||access.session()?.id!==getMember().id)return;main.hidden=true;panel.hidden=false;void load();back.focus();};
+ const sync=()=>{const open=routePage()==='short-circuit'&&!!getMember()?.id&&access.session()?.id===getMember().id;panel.hidden=!open;if(open){void load();back.focus({preventScroll:true});}};
+ addEventListener('hashchange',sync);sync();
+ return ()=>goRoute('short-circuit');
 }
