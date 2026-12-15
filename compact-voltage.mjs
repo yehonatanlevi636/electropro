@@ -1,4 +1,19 @@
 // ElectroPro 2.4.24: presentation only; keep the protected engine and its live controls.
+// Resolve the native circuit table using labels, status markup and its dedicated list anchor.
+export function resolveVoltageColumns(headers,{anchored=false,statusIndex=-1,actionIndex=-1}={}){
+ const h=headers.map(t=>String(t??'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim());
+ const name=h.findIndex(t=>/^(?:שם\s+(?:ה)?)?מעגל(?:ים)?$/.test(t));
+ const local=h.findIndex(t=>/מפל|נפילת\s*מתח/.test(t)&&!/מצטבר|כולל|קודם/.test(t));
+ const state=h.findIndex(t=>/סטטוס|תקינות|מצב|בדיק(?:ה|ות)/.test(t)&&!/חתך/.test(t));
+ const action=h.findIndex(t=>/פעול|עריכ|ניהול/.test(t));
+ let idx=[name,local,state<0?statusIndex:state,action<0?actionIndex:action];
+ // The native list historically has [name, current, section, local, accumulated, status, action].
+ // Use the verified structural layout only inside the dedicated circuit list.
+ if(anchored&&h.length===7&&name===0&&/זרם/.test(h[1])&&/חתך/.test(h[2])){
+  idx=[0,local<0?3:local,idx[2]<0?5:idx[2],idx[3]<0?6:idx[3]];
+ }
+ return idx.every(i=>i>=0&&i<h.length)&&new Set(idx).size===4?idx:null;
+}
 export function mountCompactVoltage(){
  const main=document.getElementById('main');if(!main)return;
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
@@ -10,8 +25,9 @@ export function mountCompactVoltage(){
   const cell=row.cells[columns[2]],mark=cell?.querySelector('.status');
   if(mark?.classList.contains('fail'))return 'fail';
   if(mark?.classList.contains('pending'))return 'pending';
+  if(mark?.classList.contains('pass'))return 'pass';
   const t=normalize(cell?.textContent);
-  if(/^(?:✓\s*)?(?:תקין|תקינה|עבר|עברו|כל הבדיקות תקינות|תקין בכל הבדיקות)$/.test(t))return 'pass';
+  if(/^(?:✓\s*)?(?:תקין|תקינה|עבר|עברו|כל הבדיקות תקינות|תקין בכל הבדיקות|עומד בבדיקות שבוצעו|עומד בבדיקות)$/.test(t))return 'pass';
   if(/חריגה|נכשל|לא תקין|לא עומד|כשל/.test(t))return 'fail';
   if(mark&&/^(?:✓\s*)?(?:תקין|תקינה|עבר|עובר|עברו|בוצע בהצלחה|כל הבדיקות תקינות|תקין בכל הבדיקות)$/.test(t))return 'pass';
   return 'pending';
@@ -72,26 +88,30 @@ export function mountCompactVoltage(){
   if(project!==activeProject){project=activeProject;page=0;filter='all'}
   // Identify only the actual circuit table, never a report or the quick calculator.
   let found=null,idx=null;
-  for(const t of main.querySelectorAll('table')){
-   const heads=[...(t.tHead?.rows[0]?.cells||t.querySelectorAll('thead th'))].map(c=>normalize(c.textContent));
-   const name=heads.findIndex(s=>s==='מעגל'||s==='שם מעגל'||s==='שם המעגל');
-   const voltage=heads.findIndex(s=>/מפל\s*מתח/.test(s)||/^מפל מקומי/.test(s));
-   const state=heads.findIndex(s=>/מצב\s*בדיקות|סטטוס|תקינות|^מצב$|^בדיקות$/.test(s));
-   const action=heads.findIndex(s=>/פעול|^עריכה$/.test(s));
-   if([name,voltage,state,action].every(i=>i>=0)&&new Set([name,voltage,state,action]).size===4){found=t;idx=[name,voltage,state,action];break}
+  const dedicated=main.querySelector('#circuit-list');
+  const candidates=dedicated?[...dedicated.querySelectorAll('table')]:[...main.querySelectorAll('table')].filter(t=>/רשימת\s+(?:ה)?מעגלים/.test(t.closest('.panel')?.querySelector('.panel-head')?.textContent||''));
+  for(const t of candidates){
+   const head=t.tHead?.rows[0]||t.rows[0];if(!head)continue;
+   const headers=[...head.cells].map(c=>normalize(c.textContent));
+   const first=t.tBodies[0]?.rows[0];
+   const cells=[...(first?.cells||[])];
+   const statusIndex=cells.findIndex(c=>c.querySelector('.status'));
+   const actionIndex=cells.findIndex(c=>c.querySelector('[data-action="edit"],a[href*="/"],button[data-id]'));
+   const resolved=resolveVoltageColumns(headers,{anchored:!!dedicated?.contains(t),statusIndex,actionIndex});
+   if(resolved){found=t;idx=resolved;break}
   }
   if(!found){if(table)reset();return}
   if(table!==found){const oldPage=page,oldFilter=filter;reset();page=oldPage;filter=oldFilter;build(found,idx);delete found.dataset.epReady}
   if(!ui)return;
-  const nextRows=[...found.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>Math.max(...idx));
+  const nextRows=[...found.tBodies].flatMap(b=>[...b.rows]).filter(r=>r!==found.tHead?.rows[0]&&r!==found.rows[0]&&r.cells.length>Math.max(...idx));
   const signature=nextRows.map(r=>r.cells[idx[2]]?.textContent+'|'+r.cells[idx[2]]?.querySelector('.status')?.className).join('\u0001');
   if(nextRows.length===rows.length&&nextRows.every((r,i)=>r===rows[i])&&found.dataset.epReady==='1'&&found.dataset.epStatusSignature===signature)return;
   found.dataset.epStatusSignature=signature;
   found.dataset.epReady='1';
   rows=nextRows;columns=idx;
-  const header=found.tHead?.rows[0];if(header)for(const [i,c] of [...header.cells].entries()){
+  const header=found.tHead?.rows[0]||found.rows[0];if(header)for(const [i,c] of [...header.cells].entries()){
    c.classList.toggle('ep-v-extra',!idx.includes(i));
-   if(idx.includes(i)){c.dataset.epCol=['name','voltage','state','action'][idx.indexOf(i)];if(i===idx[1])c.textContent='מפל מתח';if(i===idx[2])c.textContent='מצב בדיקות';if(i===idx[3])c.textContent='פעולה';}
+   if(idx.includes(i)){c.dataset.epCol=['name','voltage','state','action'][idx.indexOf(i)];if(i===idx[1]){c.textContent='מפל מתח';c.title='מפל מתח מקומי';}if(i===idx[2])c.textContent='מצב בדיקות';if(i===idx[3])c.textContent='פעולה';}
   }
   for(const row of rows){
    for(const [i,c] of [...row.cells].entries()){c.classList.toggle('ep-v-extra',!idx.includes(i));if(idx.includes(i))c.dataset.epCol=['name','voltage','state','action'][idx.indexOf(i)]}
