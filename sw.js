@@ -1,10 +1,10 @@
-const version = 'v2.4.21-installation-alternatives-20261213';
+const version = 'v2.4.22-quick-voltage-20261215';
 const scope = self.registration.scope;
 const prefix = 'electropro-' + new URL(scope).pathname + '-';
 const cacheName = prefix + version;
 const files = [
   './', './index.html', './style.css', './login.css?v=249', './login.mjs?v=249', './access-client.mjs', './admin-utils.mjs', './activity-client.mjs', './usage-client.mjs', './usage-report.mjs',
-  './short-circuit.mjs', './short-circuit-ui.mjs', './dashboard.mjs', './dashboard-styles.mjs', './engineering-routes.mjs', './ip-reference.mjs',
+  './short-circuit.mjs', './short-circuit-ui.mjs', './dashboard.mjs', './dashboard-styles.mjs', './engineering-routes.mjs', './ip-reference.mjs', './quick-voltage.mjs',
   './quotation.mjs', './quotation-pdf.mjs', './auth-config.mjs', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const urls = new Set(files.map(path => new URL(path,scope).href));

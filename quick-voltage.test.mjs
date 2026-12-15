@@ -1,0 +1,8 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {calculateQuickVoltage} from './quick-voltage.mjs';
+const cases=[["three phase",{"mode":"breaker","phase":"3","material":"cu","amount":32,"section":6,"length":50,"pf":1},8.103161672836853],["single phase",{"mode":"breaker","phase":"1","material":"cu","amount":32,"section":6,"length":50,"pf":1},9.35672514619883],["known current",{"mode":"current","phase":"3","material":"cu","amount":32,"section":6,"length":50,"pf":1},8.103161672836853],["equivalent power",{"mode":"power","phase":"3","material":"cu","amount":22.17025033688163,"section":6,"length":50,"pf":1},8.103161672836853],["reactance",{"mode":"breaker","phase":"3","material":"cu","amount":32,"section":6,"length":50,"pf":0.8},6.615550840290772],["aluminum",{"mode":"breaker","phase":"3","material":"al","amount":32,"section":6,"length":50,"pf":1},13.19657758147716],["zero length",{"mode":"breaker","phase":"3","material":"cu","amount":32,"section":6,"length":0,"pf":1},0]];
+for(const [name,input,expected] of cases)test(name,()=>{const r=calculateQuickVoltage(input);assert.ok(Math.abs(r.drop-expected)<1e-10);assert.ok(Math.abs(r.percent-100*expected/r.voltage)<1e-10);});
+const defaults={"mode":"breaker","phase":"3","material":"cu","amount":32,"section":6,"length":50,"pf":1};
+for(const change of [{"amount":0},{"section":0},{"length":-1},{"pf":0},{"pf":1.1},{"phase":"2"},{"material":"x"},{"mode":"x"}])test('reject '+JSON.stringify(change),()=>assert.throws(()=>calculateQuickVoltage({...defaults,...change}),RangeError));
+test('reject missing number',()=>assert.throws(()=>calculateQuickVoltage({...defaults,amount:NaN}),RangeError));

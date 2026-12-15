@@ -34,3 +34,10 @@
 - [מינהל החשמל, פירוש מגבלת מפל המתח לפי תקנה 2(ג)](https://www.gov.il/BlobFolder/legalinfo/peirushhokhasmalminhal/he/Files_Minhal_Hashmal_mapal_metach.pdf)
 - [Electrical Installation Guide, חישוב מפל מתח](https://www.electrical-installation.org/enwiki/Calculation_of_voltage_drop_in_steady_load_conditions)
 - [IEC 60228:2023, מוליכים והתנגדות](https://webstore.iec.ch/en/publication/71891)
+
+## גרסה 2.4.22 — 15 בדצמבר 2026
+
+- במסך מפל מתח נוסף אומדן מהיר לפי זרם מבטח, זרם עבודה או הספק חשמלי פעיל. המנוע המוגן, המעגלים השמורים, הגיבוי ודוחות הפרויקט לא שונו. המחשבון המהיר אינו שומר תוצאות ואינו בודק העמסה או מפל מצטבר.
+- מודל האומדן: נחושת 1/57 ואלומיניום 1/35 (ערך מקורב), ללא תיקון טמפרטורה, היגב 0.08 Ω/km, עומס השראי ותלת־פאזי מאוזן. נדרש אימות מול Excel המקומי לפני איחוד המנועים.
+- 16 בדיקות מספריות ואימות קלט עברו בהרצת JavaScript בזמן הכנת העדכון; נוספו בדיקות Node לשימוש חוזר (`node --test quick-voltage.test.mjs`). בדיקות דפדפן עם חשבון פעיל, מכשיר פיזי והשוואת Excel לא בוצעו בסבב זה.
+- גרסת מטמון ה-PWA עודכנה; נתוני המשתמש אינם משוכתבים.

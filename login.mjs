@@ -6,6 +6,7 @@ import {mountUsageReport} from './usage-report.mjs';
 import { mountQuotes } from './quotation.mjs';
 import { adaptEngineeringRoutes } from './engineering-routes.mjs';
 import { mountIpReference } from './ip-reference.mjs';
+import { mountQuickVoltage } from './quick-voltage.mjs';
 import {mountShortCircuit} from './short-circuit-ui.mjs';
 import { mountDashboard } from './dashboard.mjs';
 import { AccessError, createAccess, runtimeStore } from './access-client.mjs';
@@ -93,8 +94,9 @@ async function start(member, offline = false) {
   adminButton.hidden = member.role !== 'admin';
   const openShortCircuit=mountShortCircuit({access,track,getMember:()=>currentMember});
   mountDashboard({workspace,adminButton,getMember:()=>currentMember,openAdmin,openShortCircuit});
+  try { mountQuickVoltage(track); } catch(error) { console.warn('ElectroPro: quick voltage unavailable',error); }
   const releaseLabel=document.createElement('span');
-  releaseLabel.textContent='גרסה 2.4.21';
+  releaseLabel.textContent='גרסה 2.4.22';
   releaseLabel.dir='rtl';
   document.querySelector('.footer')?.append(releaseLabel);
   element('main').focus({preventScroll:true});
