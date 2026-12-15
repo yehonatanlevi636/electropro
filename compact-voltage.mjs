@@ -13,7 +13,7 @@ export function mountCompactVoltage(){
   const t=normalize(cell?.textContent);
   if(/^(?:✓\s*)?(?:תקין|תקינה|עבר|עברו|כל הבדיקות תקינות|תקין בכל הבדיקות)$/.test(t))return 'pass';
   if(/חריגה|נכשל|לא תקין|לא עומד|כשל/.test(t))return 'fail';
-  if(mark&&!/חסר|חלקי|ממתין|טרם|לא נבדק|נדרש/.test(t))return 'pass';
+  if(mark&&/^(?:✓\s*)?(?:תקין|תקינה|עבר|עובר|עברו|בוצע בהצלחה|כל הבדיקות תקינות|תקין בכל הבדיקות)$/.test(t))return 'pass';
   return 'pending';
  }
  function button(t,cls,action){const b=el('button',cls,t);b.type='button';b.addEventListener('click',action);return b}
@@ -42,7 +42,7 @@ export function mountCompactVoltage(){
    const b=button('', 'ep-v-metric '+type,()=>{filter=type;page=0;paint()});b.append(el('strong',null,'0'),el('span',null,label));wrap.append(b);metrics[type]=b;
   }
   const bar=el('div','ep-v-paging'),range=el('span','ep-v-range'),nav=el('div','ep-v-nav');
-  const prev=button('‹','button secondary',()=>{page--;paint()}),next=button('›','button secondary',()=>{page++;paint()});
+  const prev=button('›','button secondary',()=>{page--;paint()}),next=button('‹','button secondary',()=>{page++;paint()});
   prev.setAttribute('aria-label','עמוד קודם');next.setAttribute('aria-label','עמוד הבא');
   const pageLabel=el('span','ep-v-page'),jump=el('input','ep-v-jump');jump.type='number';jump.min='1';jump.step='1';jump.setAttribute('aria-label','מעבר לעמוד');jump.addEventListener('change',()=>{page=Math.max(0,Math.trunc(Number(jump.value)||1)-1);paint()});
   nav.append(prev,pageLabel,next,jump);
@@ -84,7 +84,9 @@ export function mountCompactVoltage(){
   if(table!==found){const oldPage=page,oldFilter=filter;reset();page=oldPage;filter=oldFilter;build(found,idx);delete found.dataset.epReady}
   if(!ui)return;
   const nextRows=[...found.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length>Math.max(...idx));
-  if(nextRows.length===rows.length&&nextRows.every((r,i)=>r===rows[i])&&found.dataset.epReady==='1')return;
+  const signature=nextRows.map(r=>r.cells[idx[2]]?.textContent+'|'+r.cells[idx[2]]?.querySelector('.status')?.className).join('\u0001');
+  if(nextRows.length===rows.length&&nextRows.every((r,i)=>r===rows[i])&&found.dataset.epReady==='1'&&found.dataset.epStatusSignature===signature)return;
+  found.dataset.epStatusSignature=signature;
   found.dataset.epReady='1';
   rows=nextRows;columns=idx;
   const header=found.tHead?.rows[0];if(header)for(const [i,c] of [...header.cells].entries()){
